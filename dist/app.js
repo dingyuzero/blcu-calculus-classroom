@@ -442,7 +442,7 @@ function scaffold(id, controls, legend, steps, question, answer) {
   const dataPanel = document.createElement("details");
   dataPanel.className = "data-panel";
   dataPanel.innerHTML =
-    '<summary>查看数值表 · 把观察变成证据</summary><div class="data-tools"><p>表中显示值已舍入；CSV 保留计算精度。</p><button class="button" id="export-csv">导出 CSV</button></div><div class="table-scroll"><table id="data-table"></table></div>';
+    '<summary>查看数值表</summary><div class="data-tools"><p>表中显示值已舍入；CSV 保留计算精度。</p><button class="button" id="export-csv">导出 CSV</button></div><div class="table-scroll"><table id="data-table"></table></div>';
   $(".plot-panel").append(dataPanel);
   $("#export-csv").onclick = exportCSV;
   currentTable = null;
@@ -454,13 +454,14 @@ function scaffold(id, controls, legend, steps, question, answer) {
     $("#formula-note").after(full);
   }
   $("#export").onclick = exportSVG;
+  const lesson = CalcLessons[id + "/" + currentModule];
+  if (lesson) LessonGuide.install(lesson);
 }
 
 let initialBox,
   scene = null;
 function initBoard(box) {
-  $("#plot-caption").textContent =
-    "数值与曲线实时更新 · 可通过控件操作 · 导出保留当前图形";
+  $("#plot-caption").textContent = "";
   initialBox = box;
   if (!scene) scene = new ClassroomPlot("plot");
   scene.begin(box);
@@ -590,6 +591,7 @@ function setMath(formula, note = "", latex = "") {
 function values(main, detail = "") {
   $("#metric").textContent = main;
   $("#metric-detail").textContent = detail;
+  $("#metric-detail").hidden = $("#lesson-feedback")?.textContent === detail;
 }
 function setDataTable(headers, rows, selected = -1) {
   currentTable = { headers, rows, parameters: lastPlotParameters };
@@ -787,6 +789,7 @@ function functionLab() {
     "前者沿水平方向压缩，周期变为 π；后者在竖直方向拉伸，振幅变为 2。参数作用的位置不同，图形变化也不同。",
   );
   let f = null,
+    appliedExpression = "",
     marker = null,
     lo = -5,
     hi = 5;
@@ -806,6 +809,11 @@ function functionLab() {
       board.update();
     }
     const outside = valid && (y > initialBox[1] || y < initialBox[3]);
+    LessonGuide.say(
+      valid
+        ? `把 x=${fmt(x, 4)} 代入 f(x)=${appliedExpression}，得到 ${fmt(y, 6)}；这一次计算对应图上的点 (${fmt(x, 4)}, ${fmt(y, 6)})。${outside ? "该点超出当前纵轴，可展开纵轴范围调整。" : "移动 P 时，横坐标与输入值一起改变。"}`
+        : `当前输入 x=${fmt(x, 4)} 时，表达式没有实数函数值，所以这处没有曲线上的点。`,
+    );
     values(
       fmt(y, 6),
       `x = ${fmt(x, 4)}${!valid ? "；该点不在实数定义域内。" : outside ? "；观察点超出当前纵轴，请调整纵轴范围。" : ""}`,
@@ -846,6 +854,7 @@ function functionLab() {
           throw Error("请设置有效的纵轴下限和上限（±10¹² 内）。");
       } else [top, bottom] = Calc.autoBounds(samples);
       f = nextF;
+      appliedExpression = $("#expression").value;
       lo = a;
       hi = b;
       initBoard([a, top, b, bottom]);
@@ -875,7 +884,7 @@ function functionLab() {
       probeUpdate(start);
       setMath(
         `f(x) = ${$("#expression").value}`,
-        "有限采样不能证明连续性；窄峰和高频振荡请缩小区间核对。当前绘制的是实数定义域。",
+        "图上的点由横坐标 x 与对应的函数值 f(x) 构成。",
         "f(x)=" + f.latex,
       );
       $("#error").textContent = "";
@@ -967,6 +976,13 @@ function limitLab() {
     point(h, f(h), teal, false, "R").setAttribute({
       label: { offset: [10, -18] },
     });
+    segment([-h, f(-h)], [0, f(-h)], orange);
+    segment([h, f(h)], [0, f(h)], teal);
+    LessonGuide.say(
+      k === "sign"
+        ? `左点的高度始终是 −1，右点始终是 1；h=${fmt(h)} 时两边仍相差 2。继续靠近 0，也不会得到相同的左右极限。`
+        : `h=${fmt(h)}：左、右函数值都是 ${fmt(f(h), 8)}，距目标 ${k === "sinc" ? "1" : "0"} 还差 ${fmt(Math.abs(f(h) - (k === "sinc" ? 1 : 0)), 8)}。缩小 h，比较这个误差怎样变化。${k === "sinc" ? "空心点表示 x=0 处未定义。" : "这里函数在 x=0 的值也等于极限。"}`,
+    );
     values(
       `${fmt(f(-h), 8)} / ${fmt(f(h), 8)}`,
       `左侧 x = −${fmt(h, 3)}；右侧 x = ${fmt(h, 3)}`,
@@ -1066,14 +1082,7 @@ function derivativeLab() {
                 : Math.sign(a)
               : Math.exp(a),
       slope = (f(a + h) - f(a)) / h,
-      [top, bottom] = Calc.autoBounds([
-        f(a),
-        f(a + h),
-        f(a - 0.65),
-        f(a + 0.65),
-        1,
-        -1,
-      ]);
+      [top, bottom] = Calc.autoBounds([f(a), f(a - 2), f(a + 2), 1, -1]);
     initBoard([
       Math.min(-2.5, a + h - 0.6),
       top,
@@ -1085,6 +1094,11 @@ function derivativeLab() {
     if (Number.isFinite(d)) line((x) => f(a) + d * (x - a), teal);
     point(a, f(a), purple, false, "P");
     point(a + h, f(a + h), orange, false, "Q");
+    segment([a, f(a)], [a + h, f(a)], orange, 0);
+    segment([a + h, f(a)], [a + h, f(a + h)], orange, 0);
+    LessonGuide.say(
+      `横向变化 Δx=${fmt(h)}，纵向变化 Δy=${fmt(f(a + h) - f(a))}，所以割线斜率为 ${fmt(slope, 5)}。${Number.isFinite(d) ? `目标切线斜率为 ${fmt(d, 5)}，当前相差 ${fmt(Math.abs(slope - d), 5)}；缩小两点距离再比较。` : `现在从${h > 0 ? "右" : "左"}侧得到 ${fmt(slope)}；换到另一侧会得到 ${h > 0 ? "−1" : "1"}，尖点处不能选出唯一切线。`}`,
+    );
     values(
       fmt(slope, 5),
       Number.isFinite(d)
@@ -1206,6 +1220,10 @@ function integralLab() {
     rectanglePaths(result.rectangles, true);
     rectanglePaths(result.rectangles, false);
     curve(f);
+    const width = (b - a) / n;
+    LessonGuide.say(
+      `每个矩形宽 ${fmt(width)}，按${{ left: "左端点", right: "右端点", mid: "中点" }[method]}高度累加得到 ${fmt(result.total, 6)}。解析积分为 ${fmt(exact, 6)}，相差 ${fmt(Math.abs(result.total - exact), 6)}。${geometric > Math.abs(exact) + 1e-8 ? `两侧有正负贡献相抵，几何面积仍有 ${fmt(geometric)}。` : "增加矩形数量，观察曲线与矩形边缘的空隙怎样缩小。"}`,
+    );
     values(
       fmt(result.total, 5),
       `定积分 = ${fmt(exact, 5)} · 绝对误差 = ${fmt(Math.abs(result.total - exact), 6)} · 几何面积 = ${fmt(geometric, 5)}`,
@@ -1296,6 +1314,11 @@ function taylorLab() {
       $("#plot-caption").textContent = exceedsRange
         ? "近似值超过 ±10¹² 的绘图范围；数值仍在控制台更新，画布保留原函数附近的细节。"
         : "近似观察点超出当前纵轴；选择「包含原函数与近似观察点」可查看。";
+    LessonGuide.say(
+      Number.isFinite(fx)
+        ? `在 x=${fmt(x)}，原函数为 ${fmt(fx, 6)}，${n} 阶多项式为 ${fmt(px, 6)}；同一横坐标处两点的竖直距离为 ${fmt(Math.abs(fx - px), 8)}。${k === "log" && Calc.convergence(k, a, x) === "outside" ? "此点在展开中心的收敛范围外；继续增加阶数，比较偏差是否反而增大。" : `展开中心是 a=${fmt(a)}；保持 x 不动，再增加阶数比较这段距离。`}`
+        : `x=${fmt(x)} 不在 ln(1+x) 的实数定义域；把观察点移到 −1 的右侧。`,
+    );
     values(
       Number.isFinite(fx) ? fmt(Math.abs(fx - px), 8) : "超出定义域",
       `f(x) = ${fmt(fx, 6)}；T${n}(x) = ${fmt(px, 6)}`,
@@ -1403,6 +1426,9 @@ function psychLab() {
       curve(f);
       line((x) => f(t) + d * (x - t), orange, 2);
       point(t, f(t), purple, false, "P");
+      LessonGuide.say(
+        `练习到 t=${fmt(t)}，累积量已达 ${fmt(f(t) * 100, 1)}%；此刻每单位时间增加 ${fmt(d * 100, 2)} 个百分点。把 t 向右移：曲线还在上升，但切线逐渐变平。`,
+      );
       values(`${fmt(f(t) * 100, 1)}%`, `瞬时进步速率 L′(t) = ${fmt(d, 4)}`);
       setMath(
         "L(t) = 1 − e⁻ᵏᵗ    L′(t) = k e⁻ᵏᵗ",
@@ -1437,6 +1463,9 @@ function psychLab() {
       area(f, a, b, purple);
       curve(f);
       for (const x of [a, b]) segment([x, 0], [x, f(x)], orange, 2);
+      LessonGuide.say(
+        `区间 [${fmt(a)}, ${fmt(b)}] 内的概率为 ${fmt(p * 100, 2)}%，对应紫色面积。曲线峰值 ${fmt(f(mu), 4)} 是密度高度；改变区间端点会改变面积，整条曲线下的面积仍是 1。`,
+      );
       values(`${fmt(p * 100, 2)}%`, `P(${fmt(a)} ≤ X ≤ ${fmt(b)}) · 区间面积`);
       setMath(
         "f(x) = exp[−(x−μ)²/(2σ²)] / (σ√(2π))",
@@ -1616,7 +1645,7 @@ function guide() {
   const downloads = document.createElement("section");
   downloads.className = "document-downloads";
   downloads.innerHTML =
-    '<div><h2>把说明带到课堂</h2><p>版本 2.4.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载</a>';
+    '<div><h2>把说明带到课堂</h2><p>版本 2.5.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书</a><a class="button" href="docs/演示教学设计.md" download>45 个演示的教学设计</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载</a>';
   $("#main").append(downloads);
   $$("[data-example]").forEach((button) => {
     button.onclick = () => {
@@ -1686,6 +1715,7 @@ function route(reset = false) {
           taylor: taylorLab,
           psych: psychLab,
         }[current];
+  $("#main").classList.remove("permutation-active", "lesson-active");
   $("#main").classList.toggle("linear-active", current === "linear");
   renderer();
   classroomRouteTools();

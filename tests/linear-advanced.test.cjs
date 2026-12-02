@@ -38,7 +38,9 @@ function harness(name) {
     error = "",
     matrices = [],
     drawing = [],
-    frames = [];
+    frames = [],
+    lesson,
+    explanation = "";
   const field = (id, tagName, value, options = null) => {
     const listeners = {};
     const element = {
@@ -59,16 +61,19 @@ function harness(name) {
     controls.set(id, element);
     return "";
   };
-  const frame = {
-    line: (...args) => drawing.push({ kind: "line", args: plain(args) }),
-    path: (...args) => drawing.push({ kind: "path", args: plain(args) }),
-    point: (...args) => drawing.push({ kind: "point", args: plain(args) }),
-    label() {},
-  };
+  const makeFrame = (index) =>
+    Object.fromEntries(
+      ["line", "path", "point", "label"].map((kind) => [
+        kind,
+        (...args) => drawing.push({ kind, args: plain(args), frame: index }),
+      ]),
+    );
+  const frame = makeFrame(-1);
   const board = {
     frame: (...args) => {
+      const index = frames.length;
       frames.push(plain(args));
-      return frame;
+      return makeFrame(index);
     },
     text: (...args) => drawing.push({ kind: "text", args: plain(args) }),
     raw() {},
@@ -76,6 +81,14 @@ function harness(name) {
   };
   const context = {
     LA,
+    LessonGuide: {
+      install(value) {
+        lesson = value;
+      },
+      say(value) {
+        explanation = value;
+      },
+    },
     console,
     purple: "purple",
     orange: "orange",
@@ -153,6 +166,11 @@ function harness(name) {
       e.dispatch();
       return api;
     },
+    compare(index) {
+      for (const [id, value] of lesson.presets[index].values)
+        api.input(id, value);
+      return api;
+    },
     good() {
       assert.equal(error, "", name + ": " + error);
       assert.ok(result);
@@ -169,6 +187,12 @@ function harness(name) {
     },
     get frames() {
       return frames;
+    },
+    get lesson() {
+      return lesson;
+    },
+    get explanation() {
+      return explanation;
     },
     get matrices() {
       return matrices;
@@ -204,6 +228,187 @@ test("all eight advanced laboratories and every preset produce results", () => {
           assert.ok(Number.isFinite(value), `${name}/${option}`);
     }
   }
+});
+
+test("every advanced page has working conceptual comparisons and live numerical feedback", () => {
+  for (const name of [
+    "laOrthogonal",
+    "laEigen",
+    "laSimilarity",
+    "laQuadratic",
+    "laCompleting",
+    "laBasis",
+    "laLinearMap",
+    "laPolynomial",
+  ]) {
+    const ui = harness(name).good();
+    assert.ok(ui.lesson.question && ui.lesson.instruction, name);
+    assert.ok(
+      ui.lesson.presets.length >= 2 && ui.lesson.presets.length <= 3,
+      name,
+    );
+    const statements = new Set();
+    for (let i = 0; i < ui.lesson.presets.length; i++) {
+      ui.compare(i).good();
+      assert.match(ui.explanation, /\d/, name + " needs current values");
+      statements.add(ui.explanation);
+    }
+    assert.equal(
+      statements.size,
+      ui.lesson.presets.length,
+      name + " comparisons need different feedback",
+    );
+  }
+});
+
+test("completing squares puts corresponding points on their own equal-value contours", () => {
+  const ui = harness("laCompleting").good();
+  assert.equal(ui.frames.length, 2);
+  assert.match(ui.frames[0][8], /原坐标/);
+  assert.match(ui.frames[1][8], /新坐标/);
+  const q = (A, v) =>
+    v.reduce((s, x, i) => s + x * A[i].reduce((a, c, j) => a + c * v[j], 0), 0);
+  for (const yValue of [1, -1]) {
+    ui.input("lac-y", yValue).good();
+    const xPoint = ui.drawing.find(
+        (item) => item.kind === "point" && item.args[4] === "x",
+      ),
+      yPoint = ui.drawing.find(
+        (item) => item.kind === "point" && item.args[4] === "y",
+      ),
+      x = xPoint.args.slice(0, 2),
+      y = yPoint.args.slice(0, 2),
+      A = [
+        [2, 1],
+        [1, 3],
+      ],
+      D = ui.matrix("标准形 D"),
+      value = q(A, x);
+    assert.equal(xPoint.frame, 0);
+    assert.equal(yPoint.frame, 1);
+    near(q(D, y), value);
+    assert.notEqual(
+      q(A, y),
+      value,
+      "new coordinates are not an old-coordinate point",
+    );
+    for (const [index, matrix] of [
+      [0, A],
+      [1, D],
+    ]) {
+      const contour = ui.drawing.find(
+        (item) =>
+          item.kind === "path" &&
+          item.frame === index &&
+          item.args[1] === "teal",
+      );
+      assert.ok(contour);
+      for (const point of contour.args[0].filter((p) =>
+        p.every(Number.isFinite),
+      ))
+        near(q(matrix, point), value);
+    }
+  }
+});
+
+test("eigenvector feedback tracks the perpendicular departure and the current stretch", () => {
+  const ui = harness("laEigen").input("lae-angle", 30).good(),
+    v = ui.drawing
+      .find((item) => item.kind === "point" && item.args[4] === "v")
+      .args.slice(0, 2),
+    departure = ui.drawing.find(
+      (item) =>
+        item.kind === "line" &&
+        item.args[2] === "teal" &&
+        item.args[3] === "4 3",
+    );
+  assert.ok(departure);
+  near(
+    v.reduce(
+      (sum, x, i) => sum + x * (departure.args[1][i] - departure.args[0][i]),
+      0,
+    ),
+    0,
+  );
+  assert.match(ui.explanation, /不是特征方向/);
+  ui.input("lae-angle", 45).good();
+  assert.match(ui.result.headline, /λ = 3/);
+  assert.match(ui.explanation, /偏离量为 0/);
+  ui.input("lae-example", "reflection").input("lae-angle", 90).good();
+  assert.match(ui.explanation, /负号表示方向反转/);
+});
+
+test("similarity columns reconstruct the selected transformed basis vector", () => {
+  const ui = harness("laSimilarity").input("las-angle", 30).good();
+  for (const column of [0, 1]) {
+    ui.input("las-column", column).good();
+    const B = ui.matrix("B = P⁻¹AP");
+    assert.ok(Math.abs(B[1 - column][column]) > 0.5);
+    const pieces = ui.drawing.filter(
+        (item) => item.kind === "line" && item.args[3] === "4 3",
+      ),
+      endpoint = ui.drawing
+        .find(
+          (item) => item.kind === "point" && item.args[4] === `Ap${column + 1}`,
+        )
+        .args.slice(0, 2);
+    assert.equal(pieces.length, 2);
+    matrixNear([pieces[pieces.length - 1].args[1]], [endpoint]);
+    assert.match(ui.explanation, new RegExp(`第 ${column + 1} 列`));
+  }
+});
+
+test("quadratic axes rotate while the physical contour stays fixed and the cross term vanishes", () => {
+  const ui = harness("laQuadratic").good(),
+    contour = plain(ui.drawing.find((item) => item.kind === "path").args[0]);
+  ui.input("laq-angle", 45).good();
+  assert.deepEqual(
+    ui.drawing.find((item) => item.kind === "path").args[0],
+    contour,
+  );
+  assert.match(ui.explanation, /交叉项系数从 2 变为 0/);
+  const firstAxis = ui.drawing.find(
+    (item) => item.kind === "line" && item.args[2] === "purple",
+  );
+  near(firstAxis.args[1][0], Math.sqrt(8));
+  near(firstAxis.args[1][1], Math.sqrt(8));
+});
+
+test("polynomial basis components change but their sum remains the same function", () => {
+  const ui = harness("laPolynomial").good(),
+    total = plain(
+      ui.drawing.find(
+        (item) => item.kind === "path" && item.args[1] === "purple",
+      ).args[0],
+    );
+  ui.input("lap-basis", "shifted").good();
+  matrixNear(ui.matrix("p 在当前基下的坐标"), [[0], [0], [1]]);
+  assert.deepEqual(
+    ui.drawing.find((item) => item.kind === "path" && item.args[1] === "purple")
+      .args[0],
+    total,
+  );
+  const parts = ui.drawing.filter(
+    (item) => item.kind === "path" && item.args[3] === "5 3",
+  );
+  assert.equal(parts.length, 3);
+  for (let i = 0; i < total.length; i++)
+    near(
+      parts.reduce((sum, item) => sum + item.args[0][i][1], 0),
+      total[i][1],
+    );
+  ui.input("lap-view", "derivative").good();
+  const derivative = plain(
+    ui.drawing.find((item) => item.kind === "path" && item.args[1] === "orange")
+      .args[0],
+  );
+  ui.input("lap-p", [[3, -2, 1]]).good();
+  assert.deepEqual(
+    ui.drawing.find((item) => item.kind === "path" && item.args[1] === "orange")
+      .args[0],
+    derivative,
+  );
+  assert.match(ui.explanation, /常数项 3 求导后消失/);
 });
 
 test("orthogonalization supports one vector, zero vectors and small projection scales", () => {

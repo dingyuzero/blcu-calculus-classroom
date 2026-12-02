@@ -57,6 +57,7 @@ for (const [source, dest] of pairs)
   )
     problems.push("Vendored bundle differs: " + dest);
 for (const name of [
+  "演示教学设计.md",
   "线性代数学习说明.md",
   "使用说明.md",
   "开发交接.md",
@@ -76,6 +77,6 @@ if (problems.length) {
       localReferences,
       missing: 0,
       bundleCopiesVerified: pairs.length,
-      documentCopiesVerified: 5,
+      documentCopiesVerified: 6,
     }),
   );

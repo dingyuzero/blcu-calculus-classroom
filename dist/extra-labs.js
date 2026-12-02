@@ -120,17 +120,25 @@ function transformLab() {
       v = num("vertical"),
       g = (x) => A * f(B * (x - h)) + v;
     // Fixed ordinate avoids one exponential edge flattening the whole classroom view.
-    initBoard([-5, 8, 5, -5]);
+    initBoard([-8, 13, 8, -9]);
     curve(g);
     curve(f, orange, 2);
-    point(0, g(0));
+    const u = 1,
+      mappedX = u / B + h,
+      mappedY = A * f(u) + v;
+    point(u, f(u), orange, true, "原点 P");
+    point(mappedX, mappedY, purple, false, "变换后 P′");
+    segment([u, f(u)], [mappedX, mappedY], teal);
+    LessonGuide.say(
+      `原图 P=(1, ${fmt(f(1))}) 变为 P′=(${fmt(mappedX)}, ${fmt(mappedY)})。横坐标先除以 ${fmt(B)} 再加 ${fmt(h)}，纵坐标先乘 ${fmt(A)} 再加 ${fmt(v)}。`,
+    );
     values(
       fmt(g(0)),
       `纵向 ×${fmt(A)}；横向 ×${fmt(1 / B)}；右移 ${fmt(h)}；上移 ${fmt(v)}`,
     );
     setMath(
       `g(x)=${fmt(A)} f(${fmt(B)}(x−${fmt(h)}))+${fmt(v)}`,
-      "纵轴固定在 [−5,8]，超出画布的曲线仍可在数值表中检查。",
+      "两个标记表示同一个原始点在变换前后的坐标。",
       String.raw`g(x)=A f\big(B(x-h)\big)+k`,
     );
     setDataTable(
@@ -148,7 +156,8 @@ function inverseLab() {
       ["ten", "10ˣ 与 log10(x)"],
       ["two", "2ˣ 与 log2(x)"],
     ]) +
-      range("inverse-point", "原函数上的横坐标 a", 1, 0, 2, 0.02) +
+      range("inverse-point", "原函数上的横坐标 a", 1.5, 0, 2, 0.02) +
+      range("inverse-swap", "交换坐标进度", 0, 0, 1, 0.02) +
       metric("对应点 (a, f(a))"),
     ["紫：原函数", "橙：反函数", "青虚线：y=x"],
     [
@@ -178,7 +187,15 @@ function inverseLab() {
     curve(inv, orange);
     line((x) => x, teal, 2);
     point(a, b, purple, false, "P");
-    point(b, a, orange, false, "P′");
+    const progress = num("inverse-swap"),
+      mx = a + progress * (b - a),
+      my = b + progress * (a - b);
+    point(mx, my, orange, false, progress === 1 ? "P′" : "交换中");
+    segment([mx, 0], [mx, my], orange);
+    segment([0, my], [mx, my], orange);
+    LessonGuide.say(
+      `原来输入 ${fmt(a)}，输出 ${fmt(b)}；交换完成后，输入 ${fmt(b)}，反函数输出 ${fmt(a)}。当前进度 ${fmt(progress * 100, 0)}%，移动点为 (${fmt(mx)}, ${fmt(my)})。`,
+    );
     segment([a, b], [b, a], teal);
     values(
       `(${fmt(a)}, ${fmt(b)})`,
@@ -221,7 +238,24 @@ function epsilonLab() {
       r = CalcExtra.epsilonDelta(a, eps, delta),
       L = a * a;
     initBoard([a - 2, Math.max(5, L + eps + 1), a + 2, -1]);
+    const top = Math.max(5, L + eps + 1);
+    scene.data(
+      [a - 2, a + 2, a + 2, a - 2, a - 2],
+      [L - eps, L - eps, L + eps, L + eps, L - eps],
+      { fillColor: teal, fillOpacity: 0.1, strokeWidth: 0 },
+    );
+    scene.data(
+      [a - delta, a + delta, a + delta, a - delta, a - delta],
+      [-1, -1, top, top, -1],
+      { fillColor: orange, fillOpacity: 0.08, strokeWidth: 0 },
+    );
     curve((x) => x * x);
+    const edge = a >= 0 ? a + delta : a - delta;
+    point(edge, edge * edge, orange, true, "邻域边界");
+    segment([edge, L], [edge, edge * edge], orange, 0);
+    LessonGuide.say(
+      `输入允许离 ${fmt(a)} 不到 ${fmt(delta)}，输出偏差的上界是 ${fmt(r.maxDeviation)}。${r.valid ? `它不超过 ε=${fmt(eps)}，橙色邻域内的整段曲线都在青色带中。` : `它大于 ε=${fmt(eps)}，邻域内有曲线越出青色带；缩小 δ 再看。`}`,
+    );
     line(() => L + eps, teal, 2);
     line(() => L - eps, teal, 2);
     segment([a - delta, -1], [a - delta, Math.max(5, L + eps + 1)], orange);
@@ -267,7 +301,7 @@ function sequenceLab() {
       range("sequence-count", "观察到第 N 项", 30, 2, 100, 1) +
       range("sequence-epsilon", "极限附近 ε 带", 0.15, 0.01, 1, 0.01) +
       metric("最后一项 aₙ"),
-    ["紫：离散数列点", "橙：极限（存在时）", "青虚线：L±ε"],
+    ["橙点：带外的项", "青点：带内的项", "青虚线：L±ε；橙线：极限"],
     [
       "比较 (−1)ⁿ/n 和 (−1)ⁿ，区分振荡与不收敛。",
       "增加 N，观察后面的项是否全部进入 ε 带。",
@@ -276,6 +310,7 @@ function sequenceLab() {
     "有振荡的数列一定不收敛吗？",
     "不一定。(−1)ⁿ/n 虽然交替正负，绝对值仍趋于 0；(−1)ⁿ 则在 −1 和 1 之间跳动。前有限项的图形不能单独证明无限数列的结论。",
   );
+  $(".legend").className = "legend sequence-legend";
   extraBind(() => {
     const kind = $("#sequence-kind").value,
       n = num("sequence-count"),
@@ -292,7 +327,19 @@ function sequenceLab() {
       n + 2,
       kind === "euler" ? -0.3 : -1.5,
     ]);
-    dots(rows, 0, 1);
+    rows.forEach(([i, value]) =>
+      point(i, value, converges && Math.abs(value - L) < eps ? teal : orange),
+    );
+    const threshold = Math.floor(1 / eps) + 1;
+    if ((kind === "reciprocal" || kind === "alternating") && threshold <= n)
+      segment([threshold, -1.4], [threshold, 1.4], teal);
+    LessonGuide.say(
+      kind === "oscillating"
+        ? `已画到第 ${n} 项，奇数项仍是 −1、偶数项仍是 1；增加项数不会缩小这两个高度的距离。`
+        : kind === "euler"
+          ? `第 ${n} 项为 ${fmt(rows.at(-1)[1], 6)}，距 e 还有 ${fmt(Math.abs(rows.at(-1)[1] - L), 6)}。${Math.abs(rows.at(-1)[1] - L) < eps ? "这一项已进入当前误差带，图中标成青色。" : "这一项还未进入当前误差带；增加 N 或放宽 ε，再比较点的位置。"}`
+          : `从第 ${threshold} 项起，1/n < ${fmt(eps)}，以后的项都进入误差带。当前已画 ${n} 项；${kind === "alternating" ? "正负仍在交替，但离 0 越来越近。" : "数值逐渐靠近 0。"}`,
+    );
     if (converges) {
       line(() => L, orange);
       line(() => L + eps, teal, 2);
@@ -340,12 +387,19 @@ function derivativeGraphLab() {
     const kind = $("#graph-kind").value,
       a = num("graph-point"),
       { f, d, critical } = CalcExtra.models[kind];
-    initBoard([-3, 12, 3, -6]);
+    initBoard(fitBox(-3, 3, [...samples(f, -3, 3), ...samples(d, -3, 3)]));
     curve(f);
     curve(d, orange);
     line((x) => f(a) + d(a) * (x - a), teal, 2);
-    point(a, f(a));
-    point(a, d(a), orange);
+    point(a, f(a), purple, false, "函数高度");
+    point(a, d(a), orange, false, "切线斜率");
+    const dx = 0.35;
+    segment([a, f(a)], [a + dx, f(a)], teal, 0);
+    segment([a + dx, f(a)], [a + dx, f(a) + d(a) * dx], teal, 0);
+    segment([a, 0], [a, d(a)], orange);
+    LessonGuide.say(
+      `在 x=${fmt(a)}，紫色函数高度为 ${fmt(f(a))}；沿切线向右 ${fmt(dx)}，高度改变 ${fmt(d(a) * dx)}，斜率为 ${fmt(d(a))}。橙点的高度就是这个斜率，${d(a) > 1e-10 ? "原函数在这里上升。" : d(a) < -1e-10 ? "原函数在这里下降。" : "这里是水平切线；比较左右的符号判断变化。"}`,
+    );
     critical.forEach((x) => point(x, 0, orange, true));
     values(
       fmt(d(a)),
@@ -357,7 +411,7 @@ function derivativeGraphLab() {
     );
     setMath(
       `f(${fmt(a)})=${fmt(f(a))}；f′(${fmt(a)})=${fmt(d(a))}`,
-      "导函数使用解析公式。纵轴固定，超出范围的数值可在表中查看。",
+      "橙色导函数的高度，逐点记录紫色原函数的切线斜率。",
       String.raw`y=f(a)+f'(a)(x-a)`,
     );
     setDataTable(
@@ -376,7 +430,7 @@ function newtonLab() {
       ["cycle", "x³−2x+2=0 · 循环示例"],
     ]) +
       number("root-start", "起点 x₀", 1, -3, 3) +
-      range("root-steps", "最多迭代步数", 3, 0, 8, 1) +
+      range("root-steps", "已经走了几步", 0, 0, 8, 1) +
       '<button class="button primary full" id="next-root">再迭代一步</button>' +
       metric("当前近似根"),
     ["紫：f(x)", "橙虚线：切线落到横轴", "青：迭代点"],
@@ -403,6 +457,12 @@ function newtonLab() {
         segment([next.x, 0], [next.x, next.y], teal);
       }
     });
+    const previous = r.rows.at(-2);
+    LessonGuide.say(
+      previous
+        ? `上一点 x=${fmt(previous.x, 7)}，函数值 ${fmt(previous.y, 7)}。它的切线与横轴相交于 x=${fmt(last.x, 7)}；回到曲线上得到 f(x)=${fmt(last.y, 7)}。${r.status === "已完成指定步数" ? (num("root-steps") >= 8 ? `已展示 8 步；当前残差为 ${fmt(Math.abs(last.y), 7)}，可换起点比较。` : "再走一步，比较离横轴是否更近。") : r.status}`
+        : `起点 x₀=${fmt(last.x)} 的函数值为 ${fmt(last.y)}。${r.status === "已完成指定步数" ? "点“再迭代一步”，用这一点的切线寻找新的横轴交点。" : r.status}`,
+    );
     values(fmt(last.x, 9), `残差 ${fmt(Math.abs(last.y), 8)}；${r.status}`);
     setMath(
       `xₙ₊₁=xₙ−f(xₙ)/f′(xₙ)`,
@@ -428,6 +488,7 @@ function accumulationLab() {
     select("acc-kind", "被积函数 f(t)", integralOptions) +
       range("acc-base", "固定下限 a", 0, -2, 2, 0.1) +
       range("acc-end", "变化的上限 x", 1, -3, 3, 0.05) +
+      range("acc-dx", "再向右增加的宽度 Δx", 0.3, 0.02, 0.5, 0.01) +
       metric("累积量 F(x)"),
     ["紫：f(x)", "橙：F(x)", "青虚线：F 的切线"],
     [
@@ -443,13 +504,29 @@ function accumulationLab() {
       a = num("acc-base"),
       x = num("acc-end"),
       f = extraF[kind],
-      F = (t) => Calc.definiteIntegral(kind, a, t);
-    initBoard(fitBox(-3.4, 3.4, [...samples(f, -3, 3), ...samples(F, -3, 3)]));
+      F = (t) => Calc.definiteIntegral(kind, a, t),
+      dx = num("acc-dx"),
+      right = Math.max(3, x + dx);
+    initBoard(
+      fitBox(-3.4, right + 0.4, [
+        ...samples(f, -3, right),
+        ...samples(F, -3, right),
+      ]),
+    );
     if (x !== a) area(f, Math.min(a, x), Math.max(a, x), teal);
+    const gain = F(x + dx) - F(x);
+    area(f, x, x + dx, orange);
     curve(f);
     curve(F, orange);
     line((t) => F(x) + f(x) * (t - x), teal, 2);
-    point(x, F(x), orange);
+    point(x, F(x), orange, false, "F(x)");
+    point(x + dx, F(x + dx), orange, true, "F(x+Δx)");
+    point(x, f(x), purple, false, "f(x)");
+    segment([x, F(x)], [x + dx, F(x)], teal);
+    segment([x + dx, F(x)], [x + dx, F(x + dx)], teal);
+    LessonGuide.say(
+      `从 ${fmt(x)} 向右加宽 ${fmt(dx)}，新增有向面积 ${fmt(gain, 6)}；每单位宽度增加 ${fmt(gain / dx, 6)}。当前函数高度 f(x)=${fmt(f(x), 6)}，缩小 Δx 时前一个比值靠近这个高度。`,
+    );
     values(
       fmt(F(x), 6),
       `F′(${fmt(x)})=f(${fmt(x)})=${fmt(f(x), 6)}；${x < a ? "上限小于下限，积分方向反转" : "从 a 向 x 累积"}`,
@@ -536,6 +613,9 @@ function quadratureLab() {
     }
     curve(f);
     const value = results[methods.indexOf(method)];
+    LessonGuide.say(
+      `相同的 ${n} 个小区间：中点矩形得 ${fmt(results[0], 6)}，梯形得 ${fmt(results[1], 6)}，抛物线得 ${fmt(results[2], 6)}；解析积分为 ${fmt(exact, 6)}。${method === "simpson" && kind === "square" ? "二次抛物线与 x² 重合，所以这里得到精确积分。" : `当前橙色近似的误差为 ${fmt(Math.abs(value - exact), 6)}。`}`,
+    );
     values(
       fmt(value, 8),
       `解析积分 ${fmt(exact, 8)}；绝对误差 ${fmt(Math.abs(value - exact), 8)}`,
@@ -567,7 +647,7 @@ function taylorErrorLab() {
       range("error-order", "多项式阶数 n", 3, 0, 12, 1) +
       range("error-probe", "检验位置 x", 0.8, -0.8, 2, 0.05) +
       metric("检验点的绝对误差"),
-    ["紫：实际误差 f−Tₙ", "橙虚线：±余项上界", "实心点：当前检验位置"],
+    ["紫：实际误差 f−Tₙ", "橙虚线：各位置的 ±余项上界", "实心点：当前检验位置"],
     [
       "固定检验点，增加阶数，比较实际误差和误差上界。",
       "把检验点向展开中心靠近，观察误差。",
@@ -587,12 +667,23 @@ function taylorErrorLab() {
       lo = Math.min(a, x) - 0.1,
       hi = Math.max(a, x) + 0.1;
     const safeLo = kind === "log" ? Math.max(-0.95, lo) : lo;
+    const envelope = (t) => CalcExtra.taylorBound(kind, a, n, t),
+      boundSamples = samples(envelope, safeLo, hi);
     initBoard(
-      fitBox(safeLo, hi, [...samples(err, safeLo, hi), bound, -bound, 1e-8]),
+      fitBox(safeLo, hi, [
+        ...samples(err, safeLo, hi),
+        ...boundSamples,
+        ...boundSamples.map((v) => -v),
+        1e-8,
+      ]),
     );
     curve(err);
-    line(() => bound, orange, 2);
-    line(() => -bound, orange, 2);
+    curve(envelope, orange, 2);
+    curve((t) => -envelope(t), orange, 2);
+    segment([x, -bound], [x, bound], teal);
+    LessonGuide.say(
+      `在 x=${fmt(x)}，实际误差大小 ${fmt(Math.abs(err(x)), 8)}，保证上界 ${fmt(bound, 8)}。紫点应在这一位置的两条橙线之间；移动 x 时，上界也随距离重新计算。`,
+    );
     point(x, err(x));
     values(
       fmt(Math.abs(err(x)), 8),
@@ -600,7 +691,7 @@ function taylorErrorLab() {
     );
     setMath(
       `|Rₙ(${fmt(x)})|≤${fmt(bound, 8)}`,
-      "虚线为当前检验点的误差界，并非画布上所有横坐标的统一界。阶数较高、误差很小时，计算受浮点舍入限制。",
+      "每个横坐标的橙线都使用连接该点与展开中心的高阶导数上界。",
       String.raw`|R_n(x)|\le\frac{M|x-a|^{n+1}}{(n+1)!},\quad M\ge\max_{t\;\mathrm{between}\;a,x}|f^{(n+1)}(t)|`,
     );
     setDataTable(
@@ -643,6 +734,9 @@ function geometricLab() {
     );
     dots(r.rows, 0, 2);
     if (r.converges) line(() => r.limit, orange, 2);
+    LessonGuide.say(
+      `当前共加了 ${n + 1} 项，最后一项 qⁿ=${fmt(q ** n, 7)}，部分和 ${fmt(r.sum, 7)}。${r.converges ? `再往后加，剩余总量为 ${fmt(r.remainder, 7)}，最终靠近 ${fmt(r.limit, 7)}。` : q === -1 ? "新增项始终是 +1 或 −1，部分和在 1 与 0 之间跳动。" : "新增项不趋于 0，因此部分和不会收敛到有限的和。"}`,
+    );
     values(
       fmt(r.sum, 7),
       r.converges
@@ -704,6 +798,10 @@ function forgettingLab() {
       }
     }
     point(t, f(t), orange);
+    const lastReview = [0, ...rs].filter((day) => day <= t).at(-1);
+    LessonGuide.say(
+      `到第 ${fmt(t)} 天，距最近一次起点/复习 ${fmt(t - lastReview)} 天；按同一衰减率计算，保持 ${fmt(100 * f(t), 2)}%，不复习为 ${fmt(100 * Math.exp(-k * t), 2)}%。本演示把每次复习后的保持量设为 100%，用来观察分段指数函数。`,
+    );
     values(
       fmt(100 * f(t), 2) + "%",
       `不复习 ${fmt(100 * Math.exp(-k * t), 2)}%；基线半衰期 ${fmt(Math.LN2 / k, 3)} 天`,
@@ -745,14 +843,19 @@ function logisticLab() {
     curve((t) => f(t).derivative, orange);
     line(() => 0.5, teal, 2);
     segment([x0, 0], [x0, 1], teal);
-    point(x, f(x).p);
+    point(x, f(x).p, purple, false, "概率");
+    point(x, f(x).derivative, orange, false, "变化率");
+    line((t) => f(x).p + f(x).derivative * (t - x), teal, 2);
+    LessonGuide.say(
+      `强度 x=${fmt(x)} 时，概率 ${fmt(f(x).p * 100, 2)}%，每单位强度的变化率 ${fmt(f(x).derivative, 4)}。在阈值 x₀=${fmt(x0)} 处，概率恰为 50%，变化率达到最大 ${fmt(k / 4)}；k 改变陡峭程度。`,
+    );
     values(
       fmt(100 * f(x).p, 2) + "%",
       `当前变化率 ${fmt(f(x).derivative, 4)}；最大斜率 k/4=${fmt(k / 4)}`,
     );
     setMath(
       `P(x)=1/(1+e^(−k(x−x₀)))`,
-      "仅用于解释函数、阈值与导数，不用于个体评估或诊断。反应概率介于 0 和 1 之间。",
+      "简化心理测量模型：x₀ 决定 50% 阈值，k 决定阈值附近的变化速度。",
       String.raw`P(x)=\frac1{1+e^{-k(x-x_0)}},\quad P'(x)=kP(x)(1-P(x))`,
     );
     setDataTable(

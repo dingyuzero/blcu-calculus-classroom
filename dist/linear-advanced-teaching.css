@@ -63,3 +63,10 @@
 .la-teach-settings .field:last-child {
   margin-bottom: 0;
 }
+.la-teach-cards > .la-teach-component {
+  border-left-color: var(--component-color);
+}
+.la-teach-component > span {
+  color: var(--component-color);
+  font-weight: 600;
+}

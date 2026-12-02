@@ -40,6 +40,7 @@ function harness(id, saved = {}) {
   let currentMetrics,
     currentTable,
     matrices = [];
+  let guideConfig, guideFeedback;
   function node(key, tagName = "DIV", type = "") {
     if (nodes.has(key)) return nodes.get(key);
     let value = "",
@@ -122,6 +123,14 @@ function harness(id, saved = {}) {
   };
   const context = {
     LA,
+    LessonGuide: {
+      install(config) {
+        guideConfig = config;
+      },
+      say(message) {
+        guideFeedback = message;
+      },
+    },
     LABasicTeaching: require("../dist/linear-basic-teaching.js"),
     LAMatrixEditor: { ...matrixEditor, mount() {}, sync() {} },
     console,
@@ -244,6 +253,9 @@ function harness(id, saved = {}) {
     get metrics() {
       return currentMetrics;
     },
+    get guide() {
+      return { config: guideConfig, feedback: guideFeedback };
+    },
     get table() {
       return currentTable;
     },
@@ -274,6 +286,94 @@ function harness(id, saved = {}) {
 
 test("all basic matrix demonstrations render numeric results", () => {
   for (const id of ids) harness(id).good();
+});
+
+test("every basic lesson provides an actionable question and feedback derived from the current result", () => {
+  for (const id of ids) {
+    const page = harness(id).good();
+    assert.ok(page.guide.config.question.length > 8, id);
+    assert.ok(page.guide.config.instruction.length > 12, id);
+    assert.equal(page.guide.feedback, page.metrics.detail, id);
+  }
+});
+
+test("determinant comparison actions preserve the input while exposing sign, collapse and scale", () => {
+  const page = harness("main").good(),
+    original = page.element("la-a").value;
+  for (const [action, expected] of [
+    ["swap", -7],
+    ["dependent", 0],
+    ["double", 14],
+    ["original", 7],
+  ]) {
+    page.input("la-det-action", action).good();
+    assert.equal(page.table.rows[0][1], expected);
+    assert.equal(page.element("la-a").value, original);
+    assert.match(page.guide.feedback, /原行列式 7/);
+  }
+});
+
+test("irrelevant matrix inputs are hidden and selected product entries survive restoration", () => {
+  const page = harness("matrix").productCell(1, 1).good();
+  assert.equal(page.saved["la-product-row"], "1");
+  assert.equal(page.saved["la-product-column"], "1");
+  assert.match(
+    harness("matrix", page.saved).good().guide.feedback,
+    /第 2 行、第 2 列/,
+  );
+  page.input("la-operation", "transpose").input("la-b", "not a matrix").good();
+  assert.equal(page.element("la-b").disabled, true);
+  assert.equal(page.element("la-k").disabled, true);
+  assert.match(page.guide.feedback, /原第 2 行、第 2 列/);
+  page.input("la-operation", "scale").input("la-k", 3).good();
+  assert.equal(page.element("la-k").disabled, false);
+  assert.match(page.guide.feedback, /3 × \(1\) = 3/);
+});
+
+test("transformation stages explain the actual basis and composed point coordinates", () => {
+  const page = harness("transform").good();
+  assert.equal(page.element("la-amount").disabled, true);
+  page.input("la-stage", "1").good();
+  assert.equal(page.element("la-amount").disabled, false);
+  assert.match(page.guide.feedback, /Ae₁=\(1, 0\)、Ae₂=\(1, 1\)/);
+  assert.match(page.guide.feedback, /\(2, 1\)/);
+  page.input("la-stage", "2").good();
+  assert.match(page.guide.feedback, /先 A：\(2, 1\)；再 B：\(2, 2\)/);
+});
+
+test("dependent directions lose the target while removing a redundant column preserves its span", () => {
+  const vectors = harness("vectors").input("la-u", -1).input("la-v", 2).good();
+  assert.match(vectors.guide.feedback, /已到达目标/);
+  vectors
+    .input("la-a", [
+      [1, 2],
+      [0, 0],
+    ])
+    .good();
+  assert.match(vectors.guide.feedback, /怎样调整系数都无法到达/);
+  const space = harness("space").good();
+  assert.match(space.html, /a3 = \(1\)a1 \+ \(1\)a2/);
+  space
+    .input("la-a", [
+      [1, 0],
+      [0, 1],
+      [0, 0],
+    ])
+    .good();
+  assert.deepEqual(space.table.rows, [[2, "是"]]);
+  space.input("la-v", [[2], [3], [1]]).good();
+  assert.deepEqual(space.table.rows, [[2, "否"]]);
+  assert.match(space.guide.feedback, /第3分量都是0，但目标这一分量是1/);
+});
+
+test("system and elimination feedback identifies the visible constraint or eliminated entry", () => {
+  const systems = harness("systems").input("la-case", "none").good();
+  assert.match(systems.guide.feedback, /0 = 1/);
+  systems.input("la-case", "infinite").good();
+  assert.match(systems.guide.feedback, /0=0/);
+  const elimination = harness("elimination").step("next").step("next").good();
+  assert.match(elimination.guide.feedback, /第2行第1列/);
+  assert.match(elimination.guide.feedback, /= 0/);
 });
 
 test("matrix multiplication selects the corresponding row and column for any result cell", () => {

@@ -10,6 +10,7 @@ function drawingHarness() {
     nodes = new Map([["#plot", plot]]),
     context = {
       Trig,
+      LessonGuide: { install() {}, say() {} },
       purple: "#7454bd",
       orange: "#d88b31",
       teal: "#318b88",
@@ -22,6 +23,13 @@ function drawingHarness() {
             value: "",
             textContent: "",
             classList: { add() {} },
+            closest() {
+              return this;
+            },
+            querySelectorAll() {
+              return [{ textContent: "" }, { textContent: "" }];
+            },
+            addEventListener() {},
           });
         return nodes.get(selector);
       },
@@ -73,6 +81,7 @@ test("six-function graphs render every selectable ordinate range", () => {
   const { context, plot } = drawingHarness();
   context.$("#theta").value = "30";
   context.$("#cycles").value = "2";
+  context.$("#graph-comparison").value = "overview";
   for (const height of [
     "fit",
     "1.2",
@@ -114,13 +123,16 @@ test("SVG paths preserve geometry within a large-coordinate viewport", () => {
   assert.doesNotMatch(plot.innerHTML, /NaN|Infinity/);
 });
 
-test("phase-shift plots place radian labels below each graph", () => {
+test("phase-shift overlay places radian labels below its single shared graph", () => {
   const { context, plot } = drawingHarness();
   context.$("#theta").value = "30";
   context.$("#trig-kind").value = "sec";
+  context.$("#sine-mode").value = "shift";
+  context.$("#sine-shift").value = "90";
   context.trigSine();
   const labelHeights = [
     ...plot.innerHTML.matchAll(/<text[^>]* y="([\d.]+)"[^>]*>π\/2<\/text>/g),
   ].map((match) => Number(match[1]));
-  assert.deepEqual(labelHeights, [210, 425, 640]);
+  assert.equal(labelHeights.length, 1);
+  assert.ok(labelHeights[0] > 288 && labelHeights[0] < 345);
 });

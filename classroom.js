@@ -253,8 +253,11 @@ function classroomRouteTools() {
   const tools = document.createElement("div");
   tools.className = "experiment-tools";
   tools.innerHTML =
-    '<span>把当前参数带到下一堂课</span><button class="button" id="save-settings">保存设置</button><button class="button" id="load-settings">载入设置</button>';
-  $(".page-head").after(tools);
+    '<button class="button" id="save-settings">保存设置</button><button class="button" id="load-settings">载入设置</button>';
+  const head = $(".page-head");
+  const reset = head.querySelector("button");
+  if (reset) tools.prepend(reset);
+  head.append(tools);
   $("#save-settings").onclick = () => {
     const snapshot = controlSnapshot();
     if (!snapshot) {

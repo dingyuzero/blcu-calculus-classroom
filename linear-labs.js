@@ -12,7 +12,7 @@ const laGroups = [
 ];
 const laModules = [
   ["main", "2～5 阶行列式", laDeterminants],
-  ["permutations", "全排列与行列式定义", laPermutations],
+  ["permutations", "逆序数与行列式", laPermutations],
   ["cofactors", "余子式展开与性质", laCofactors],
   ["matrix", "矩阵运算工作台", laMatrix],
   ["transform", "线性变换与复合", laTransform],
@@ -47,8 +47,23 @@ function installLinear() {
 }
 function laMatrixInput(id, label, A) {
   const column = A[0].length === 1,
-    fixed = !column && ["transform", "vectors", "eigen", "completing", "basis"].includes(currentModule) ? 2 : 0,
-    square = !column && ["main", "permutations", "cofactors", "inverse", "similarity", "quadratic"].includes(currentModule);
+    fixed =
+      !column &&
+      ["transform", "vectors", "eigen", "completing", "basis"].includes(
+        currentModule,
+      )
+        ? 2
+        : 0,
+    square =
+      !column &&
+      [
+        "main",
+        "permutations",
+        "cofactors",
+        "inverse",
+        "similarity",
+        "quadratic",
+      ].includes(currentModule);
   return LAMatrixEditor.html(id, label, A, { column, fixed, square });
 }
 function laRead(id) {
@@ -81,7 +96,7 @@ let laFormula = "",
   laIntro = "";
 function laSetup(fields, intro, formula, steps) {
   laFormula = formula;
-  laIntro = intro;
+  laIntro = "";
   scaffold(
     "linear",
     fields + metric("计算与观察"),
@@ -91,32 +106,51 @@ function laSetup(fields, intro, formula, steps) {
     intro,
   );
   $("#main").classList.add("linear-active");
+  if (currentModule === "permutations")
+    $("#main").classList.add("permutation-active");
+  $(".page-head p").textContent = intro;
+  $(".notes-grid").remove();
   $("#plot").classList.add("trig-canvas");
   $(".legend").remove();
   const group = laGroups.find((g) => g.ids.includes(currentModule));
   $(".chapter-tabs").outerHTML =
-    `<nav class="la-chapters" aria-label="线性代数六章">${laGroups.map((g, i) => `<a href="#linear${g.ids[0] === "main" ? "" : "/" + g.ids[0]}" class="${g === group ? "selected" : ""}">第${["一", "二", "三", "四", "五", "六"][i]}章 · ${g.title}</a>`).join("")}</nav><nav class="la-tabs" aria-label="本章实验">${laModules
+    `<details class="la-chapter-menu"><summary>${group.title}<span>切换章节</span></summary><nav class="la-chapters" aria-label="线性代数六章">${laGroups.map((g, i) => `<a href="#linear${g.ids[0] === "main" ? "" : "/" + g.ids[0]}" class="${g === group ? "selected" : ""}">第${["一", "二", "三", "四", "五", "六"][i]}章 · ${g.title}</a>`).join("")}</nav></details><nav class="la-tabs" aria-label="本章实验">${laModules
       .filter((m) => group.ids.includes(m.id))
       .map(
         (m) =>
           `<a href="#linear${m.id === "main" ? "" : "/" + m.id}" ${m.id === currentModule ? 'aria-current="page" class="selected"' : ""}>${m.title}</a>`,
       )
       .join("")}</nav>`;
-  $(".formula-band").insertAdjacentHTML(
-    "afterend",
+  $(".data-panel").insertAdjacentHTML(
+    "beforebegin",
     '<section id="la-result" class="la-results" aria-live="polite"></section>',
   );
   $(".source-note").innerHTML =
     '按同济《工程数学·线性代数》第七版六章组织 · <a href="docs/线性代数学习说明.md" download>下载学习说明与 30 节覆盖表</a>';
   $("#view-reset").textContent = "重新计算";
+  $("#view-reset").hidden = true;
   $("#export").textContent = "导出 SVG";
-  setMath(formula, intro);
+  $("#plot-caption").textContent = "";
+  setMath(formula);
 }
 function laHTMLMatrix(A, label = "", highlight = {}) {
-  return `<div class="la-matrix-card"><strong>${esc(label)}</strong><div class="la-matrix-scroll"><table class="la-matrix"><tbody>${A.map((r, i) => `<tr>${r.map((v, j) => {
-    const classes = [highlight.row === i ? "la-row-focus" : "", highlight.column === j ? "la-column-focus" : "", highlight.cell?.[0] === i && highlight.cell?.[1] === j ? "la-cell-focus" : ""].filter(Boolean).join(" ");
-    return `<td class="${classes}"${highlight.selectable ? ` data-product-cell="${i},${j}" tabindex="0" role="button" aria-label="查看结果第${i + 1}行第${j + 1}列的计算"` : ""}>${esc(typeof v === "number" ? fmt(v, 6) : v)}</td>`;
-  }).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="la-matrix-card"><strong>${esc(label)}</strong><div class="la-matrix-scroll"><table class="la-matrix"><tbody>${A.map(
+    (r, i) =>
+      `<tr>${r
+        .map((v, j) => {
+          const classes = [
+            highlight.row === i ? "la-row-focus" : "",
+            highlight.column === j ? "la-column-focus" : "",
+            highlight.cell?.[0] === i && highlight.cell?.[1] === j
+              ? "la-cell-focus"
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<td class="${classes}"${highlight.selectable ? ` data-product-cell="${i},${j}" tabindex="0" role="button" aria-label="查看结果第${i + 1}行第${j + 1}列的计算"` : ""}>${esc(typeof v === "number" ? fmt(v, 6) : v)}</td>`;
+        })
+        .join("")}</tr>`,
+  ).join("")}</tbody></table></div></div>`;
 }
 function laResult(html, headline, detail, headers = [], rows = []) {
   $("#la-result").innerHTML = html;
@@ -126,22 +160,37 @@ function laResult(html, headline, detail, headers = [], rows = []) {
     headers.length ? headers : ["结果"],
     headers.length ? rows : [[headline]],
   );
+  $(".data-panel").hidden = !headers.length;
 }
 function laBind(draw) {
   LAMatrixEditor.mount($(".control-panel"));
-  if ($("#la-order")) for (const label of $$('.la-editor[data-matrix="la-a"] .la-editor-dimensions label')) label.hidden = true;
+  if ($("#la-order"))
+    for (const label of $$(
+      '.la-editor[data-matrix="la-a"] .la-editor-dimensions label',
+    ))
+      label.hidden = true;
   let initializing = true;
   const update = (event) => {
     try {
       if (event?.target?.id === "la-a") {
-        const order = $("#la-order"), count = LAMatrixEditor.tokens($("#la-a").value).length;
+        const order = $("#la-order"),
+          count = LAMatrixEditor.tokens($("#la-a").value).length;
         if (order && count >= 2 && count <= 5) order.value = count;
-        const target = ["inverse", "systems", "nullspace"].includes(currentModule) ? $("#la-b") : currentModule === "space" ? $("#la-v") : null;
+        const target = ["inverse", "systems", "nullspace"].includes(
+          currentModule,
+        )
+          ? $("#la-b")
+          : currentModule === "space"
+            ? $("#la-v")
+            : null;
         if (target) {
           const count = LAMatrixEditor.tokens($("#la-a").value).length,
             previous = LAMatrixEditor.tokens(target.value);
           if (count >= 1 && count <= 5 && count !== previous.length)
-            target.value = Array.from({ length: count }, (_, i) => previous[i]?.[0] || "0").join("\n");
+            target.value = Array.from(
+              { length: count },
+              (_, i) => previous[i]?.[0] || "0",
+            ).join("\n");
         }
       }
       LAMatrixEditor.sync($(".control-panel"));
@@ -194,7 +243,7 @@ function laMatrices(items) {
     items.reduce((s, item) => s + item.A.length * 48 + 66, 0) + 10,
   );
   let y = 10;
-  for (const { A, label } of items) {
+  for (const { A, label, highlight = [] } of items) {
     d.text(35, y + 22, label, purple, 18);
     y += 36;
     const max = Math.max(1, ...A.flat().map(Math.abs)),
@@ -202,7 +251,7 @@ function laMatrices(items) {
     A.forEach((r, i) =>
       r.forEach((v, j) => {
         d.raw(
-          `<rect x="${35 + j * w}" y="${y + i * 48}" width="${w - 4}" height="44" rx="5" fill="${v < 0 ? orange : purple}" opacity="${0.08 + (0.24 * Math.abs(v)) / max}"/>`,
+          `<rect x="${35 + j * w}" y="${y + i * 48}" width="${w - 4}" height="44" rx="5" fill="${v < 0 ? orange : purple}" fill-opacity="${0.08 + (0.24 * Math.abs(v)) / max}"${highlight.some(([r, c]) => r === i && c === j) ? ` stroke="${teal}" stroke-width="3"` : ""}/>`,
         );
         d.text(
           35 + (j + 0.5) * w,
@@ -276,116 +325,278 @@ function laDeterminants() {
   });
 }
 function laPermutations() {
-  laSetup(
-    laOrder() +
-      range("la-term", "选择排列", 1, 1, 2, 1) +
-      laMatrixInput("la-a", "矩阵 A", laSample(2)),
-    "每个排列在每行、每列各取一个元素；逆序数决定这一项的符号。",
-    "det(A) = Σ sign(σ) a₁σ(1)…aₙσ(n)",
-    [
-      "选择阶数，查看 n! 个排列。",
-      "移动排列序号，观察每行到所选列的连线。",
-      "逐项比较带符号乘积与总和。",
-    ],
-  );
-  $("#la-order").addEventListener("change", () =>
-    laWrite("la-a", laSample(num("la-order"))),
-  );
-  laBind(() => {
-    const A = laRead("la-a");
-    laSquare(A);
-    const n = A.length,
-      ps = LA.permutations(n),
-      s = $("#la-term");
-    s.max = ps.length;
-    s
-      .closest(".field")
-      .querySelector(".range-ends span:last-child").textContent = ps.length;
-    const p = ps[+s.value - 1],
-      terms = ps.map(
-        (p) => p.sign * p.permutation.reduce((z, j, i) => z * A[i][j], 1),
-      );
-    const d = trigDrawing(620, 360);
-    for (let i = 0; i < n; i++) {
-      d.text(60, 60 + i * 52, `第 ${i + 1} 行`, purple, 18);
-      d.text(480, 60 + i * 52, `第 ${i + 1} 列`, teal, 18);
-      d.raw(
-        `<path d="M160 ${55 + i * 52} L460 ${55 + p.permutation[i] * 52}" stroke="${purple}" stroke-width="3"/>`,
-      );
-    }
-    d.finish();
-    laResult(
-      laHTMLMatrix(A, "A") +
-        `<p>排列 (${p.permutation.map((j) => j + 1).join(", ")})，逆序数 ${p.inversions}，符号 ${p.sign > 0 ? "+" : "−"}。</p><p>当前项：${p.sign} × ${p.permutation.map((j, i) => "(" + fmt(A[i][j]) + ")").join(" × ")} = ${fmt(terms[+s.value - 1])}</p>`,
-      `${n}! = ${ps.length} 项`,
-      `全部相加 = ${fmt(LA.det(A))}`,
-      ["排列", "逆序数", "符号", "带符号乘积"],
-      ps.map((p, i) => [
-        p.permutation.map((j) => j + 1).join(" "),
-        p.inversions,
-        p.sign,
-        terms[i],
-      ]),
-    );
-  });
+  return laPermutationLesson();
 }
 function laCofactors() {
   laSetup(
-    laMatrixInput("la-a", "方阵 A", laSample(3)) +
+    select("la-cofactor-mode", "观察什么", [
+      ["expand", "点元素，理解余子式"],
+      ["properties", "观察行变换的性质"],
+    ]) +
+      '<details class="la-teach-settings"><summary>编辑方阵 A</summary>' +
+      laMatrixInput("la-a", "方阵 A", [
+        [1, 2, 3],
+        [0, 4, 5],
+        [1, 0, 6],
+      ]) +
+      "</details>" +
+      '<input id="la-cell" type="hidden" value="1"><div class="lb-expand-controls">' +
       select("la-direction", "展开方向", [
         ["row", "按行展开"],
         ["column", "按列展开"],
       ]) +
       range("la-index", "行或列的序号", 1, 1, 3, 1) +
+      '</div><div class="lb-property-controls">' +
       select("la-property", "对比行变换", [
         ["swap", "交换第一、第二行"],
-        ["scale", "第一行乘 2"],
-        ["add", "第一行加上第二行"],
-      ]),
-    "删除一个元素所在的行、列得到余子式；加上棋盘式符号得到代数余子式。",
+        ["scale", "第一行乘 k"],
+        ["add", "第一行加上第二行的 k 倍"],
+      ]) +
+      range("la-factor", "倍数 k", 2, -3, 3, 0.5) +
+      "</div>",
+    "点选一个元素，看看删去它的行、列后还剩下什么。",
     "Cᵢⱼ = (−1)ⁱ⁺ʲ Mᵢⱼ；det(A)=Σ aᵢⱼCᵢⱼ",
-    [
-      "编辑 2～5 阶方阵。",
-      "选择按行或列展开，查看每个乘积。",
-      "比较换行、倍乘、倍加对行列式的影响。",
-    ],
+    [],
   );
-  laBind(() => {
+  const update = laBind(() => {
     const A = laRead("la-a");
     laSquare(A);
     const n = A.length;
     if (n < 2) throw Error("请输入至少 2 阶方阵。");
-    const slider = $("#la-index");
+    const properties = $("#la-cofactor-mode").value === "properties",
+      slider = $("#la-index"),
+      narrow = $("#plot").clientWidth < 480,
+      width = narrow ? 400 : 620,
+      cell = 48;
+    $(".lb-expand-controls").hidden = properties;
+    $(".lb-property-controls").hidden = !properties;
     slider.max = n;
     slider
       .closest(".field")
       .querySelector(".range-ends span:last-child").textContent = n;
-    const index = +slider.value - 1,
-      C = LA.cofactors(A),
-      row = $("#la-direction").value === "row",
-      terms = Array.from({ length: n }, (_, k) => {
-        const i = row ? index : k,
-          j = row ? k : index;
-        return [i + 1, j + 1, A[i][j], C[i][j], A[i][j] * C[i][j]];
-      });
-    const B = A.map((r) => [...r]),
-      p = $("#la-property").value;
-    if (p === "swap") [B[0], B[1]] = [B[1], B[0]];
-    if (p === "scale") B[0] = B[0].map((v) => 2 * v);
-    if (p === "add") B[0] = B[0].map((v, j) => v + B[1][j]);
-    laMatrices([
-      { A: C, label: "代数余子式矩阵 C" },
-      { A: B, label: "行变换后的 B" },
-    ]);
+    if (properties) {
+      const B = A.map((values) => values.slice()),
+        property = $("#la-property").value,
+        k = num("la-factor");
+      $("#la-factor").closest(".field").hidden = property === "swap";
+      if (property === "swap") [B[0], B[1]] = [B[1], B[0]];
+      if (property === "scale") B[0] = B[0].map((value) => k * value);
+      if (property === "add")
+        B[0] = B[0].map((value, j) => value + k * B[1][j]);
+      const secondY = narrow ? 155 + n * cell : 80,
+        secondX = narrow ? (width - n * cell) / 2 : 355,
+        firstX = narrow ? (width - n * cell) / 2 : 40,
+        d = trigDrawing(width, secondY + n * cell + 55),
+        detA = LA.det(A),
+        detB = LA.det(B),
+        action =
+          property === "swap"
+            ? "交换第一、第二行"
+            : property === "scale"
+              ? "第一行乘 " + fmt(k)
+              : "第一行加上第二行的 " + fmt(k) + " 倍",
+        relation =
+          property === "swap"
+            ? "行列式变号"
+            : property === "scale"
+              ? "行列式也乘 " + fmt(k)
+              : "行列式保持不变";
+      d.raw(
+        LABasicTeaching.matrixSVG(A, {
+          x: firstX,
+          y: 80,
+          cell,
+          label: "操作前 A",
+          rowFocus: 0,
+        }),
+      );
+      d.raw(
+        LABasicTeaching.matrixSVG(B, {
+          x: secondX,
+          y: secondY,
+          cell,
+          label: "操作后 B",
+          rowFocus: 0,
+        }),
+      );
+      d.finish();
+      laResult(
+        '<div class="lb-stages"><div class="lb-stage"><span>执行操作</span><strong>' +
+          action +
+          '</strong></div><div class="lb-stage"><span>操作前</span><strong>det(A) = ' +
+          fmt(detA) +
+          '</strong></div><div class="lb-stage"><span>操作后</span><strong>det(B) = ' +
+          fmt(detB) +
+          "</strong><small>" +
+          relation +
+          "</small></div></div>",
+        "det(A) = " + fmt(detA) + "；det(B) = " + fmt(detB),
+        relation,
+        ["行操作", "原行列式", "新行列式"],
+        [[action, detA, detB]],
+      );
+      return;
+    }
+    const direction = $("#la-direction").value,
+      index = +slider.value - 1,
+      flat = Math.max(0, Math.min(n * n - 1, +$("#la-cell").value)),
+      row = direction === "row" ? index : Math.floor(flat / n),
+      column = direction === "column" ? index : flat % n,
+      chosen = LABasicTeaching.cofactor(A, row, column),
+      terms = LABasicTeaching.expansion(A, direction, index),
+      sub = String(row + 1) + String(column + 1),
+      firstX = narrow ? (width - n * cell) / 2 : 40,
+      secondX = narrow ? (width - (n - 1) * cell) / 2 : 355,
+      secondY = narrow ? 165 + n * cell : 80,
+      d = trigDrawing(
+        width,
+        Math.max(80 + n * cell, secondY + (n - 1) * cell) + 65,
+      );
+    $("#la-cell").value = row * n + column;
+    d.raw(
+      LABasicTeaching.matrixSVG(A, {
+        x: firstX,
+        y: 80,
+        cell,
+        label: "1  点一个元素",
+        selected: [row, column],
+        removedRow: row,
+        removedColumn: column,
+        kind: "cofactor",
+      }),
+    );
+    d.raw(
+      LABasicTeaching.matrixSVG(chosen.minor, { x: secondX, y: secondY, cell }),
+    );
+    d.text(
+      narrow ? width / 2 : secondX + ((n - 1) * cell) / 2,
+      secondY - 35,
+      "2  删去第 " + (row + 1) + " 行、第 " + (column + 1) + " 列",
+      purple,
+      18,
+      "middle",
+    );
+    d.text(
+      narrow ? width / 2 : secondX + ((n - 1) * cell) / 2,
+      secondY + (n - 1) * cell + 32,
+      "剩下的行列式 M" + sub + " = " + fmt(chosen.minorDet),
+      purple,
+      18,
+      "middle",
+    );
+    d.finish();
+    const signBoard =
+      '<div class="lb-sign-board" style="--lb-sign-cols:' +
+      n +
+      '" aria-label="代数余子式的棋盘符号">' +
+      A.map((values, i) =>
+        values
+          .map(
+            (_, j) =>
+              '<span class="' +
+              (i === row && j === column ? "selected" : "") +
+              '">' +
+              ((i + j) % 2 ? "−" : "+") +
+              "</span>",
+          )
+          .join(""),
+      ).join("") +
+      "</div>";
     laResult(
-      laHTMLMatrix(A, "A") +
-        `<p>展开：${terms.map((t) => `(${fmt(t[2])})×(${fmt(t[3])})`).join(" + ")} = ${fmt(LA.det(A))}</p><p>${p === "swap" ? "交换两行，行列式变号。" : p === "scale" ? "一行乘 2，行列式也乘 2。" : "一行加上另一行，行列式不变。"}</p>`,
-      `det(A)=${fmt(LA.det(A))}`,
-      `det(B)=${fmt(LA.det(B))}`,
-      ["行", "列", "元素", "代数余子式", "乘积"],
-      terms,
+      '<div class="lb-stages"><div class="lb-stage"><span>余子式：剩下的行列式</span><strong>M<sub>' +
+        sub +
+        "</sub> = " +
+        fmt(chosen.minorDet) +
+        '</strong></div><div class="lb-stage"><span>代数余子式：加上位置符号</span>' +
+        signBoard +
+        "<strong>C<sub>" +
+        sub +
+        "</sub> = (" +
+        (chosen.sign > 0 ? "+1" : "−1") +
+        ") × (" +
+        fmt(chosen.minorDet) +
+        ") = " +
+        fmt(chosen.cofactor) +
+        "</strong><small>位置符号 (−1)<sup>" +
+        (row + 1) +
+        "+" +
+        (column + 1) +
+        "</sup> = " +
+        (chosen.sign > 0 ? "+1" : "−1") +
+        '</small></div><div class="lb-stage"><span>这一项的贡献</span><strong>' +
+        fmt(chosen.element) +
+        " × (" +
+        fmt(chosen.cofactor) +
+        ") = " +
+        fmt(chosen.contribution) +
+        '</strong></div></div><div class="lb-expansion"><strong>按第 ' +
+        (index + 1) +
+        (direction === "row" ? " 行" : " 列") +
+        '展开：点一项看它怎样得到</strong><div class="lb-term-list">' +
+        terms
+          .map(
+            (term) =>
+              '<button type="button" data-lb-term="' +
+              term.row +
+              "," +
+              term.column +
+              '" aria-pressed="' +
+              (term.row === row && term.column === column) +
+              '">(' +
+              fmt(term.element) +
+              ") × (" +
+              fmt(term.cofactor) +
+              ") = " +
+              fmt(term.contribution) +
+              "</button>",
+          )
+          .join('<span aria-hidden="true">+</span>') +
+        '</div><div class="lb-equation">det(A) = ' +
+        terms.map((term) => "(" + fmt(term.contribution) + ")").join(" + ") +
+        " = " +
+        fmt(LA.det(A)) +
+        "</div></div>",
+      "当前元素 a" + sub + " = " + fmt(chosen.element),
+      "余子式 " + fmt(chosen.minorDet) + "，代数余子式 " + fmt(chosen.cofactor),
+      ["行", "列", "元素", "余子式", "位置符号", "代数余子式", "贡献"],
+      terms.map((term) => [
+        term.row + 1,
+        term.column + 1,
+        term.element,
+        term.minorDet,
+        term.sign,
+        term.cofactor,
+        term.contribution,
+      ]),
     );
   });
+  const choose = (event) => {
+    const target = event.target.closest(
+      '[data-lb-kind="cofactor"],[data-lb-term]',
+    );
+    if (
+      !target ||
+      (event.type === "keydown" && !["Enter", " "].includes(event.key))
+    )
+      return;
+    event.preventDefault();
+    const [row, column] = (target.dataset.lbCell || target.dataset.lbTerm)
+        .split(",")
+        .map(Number),
+      n = laRead("la-a").length;
+    $("#la-cell").value = row * n + column;
+    $("#la-index").value =
+      ($("#la-direction").value === "row" ? row : column) + 1;
+    update();
+    const selector = target.dataset.lbTerm
+      ? '[data-lb-term="' + row + "," + column + '"]'
+      : '[data-lb-kind="cofactor"][data-lb-cell="' + row + "," + column + '"]';
+    $("#main").querySelector(selector)?.focus({ preventScroll: true });
+  };
+  for (const area of [$("#plot"), $("#la-result")]) {
+    area.addEventListener("click", choose);
+    area.addEventListener("keydown", choose);
+  }
 }
 function laMatrix() {
   let selectedCell = [0, 0];
@@ -429,17 +640,34 @@ function laMatrix() {
     if (op === "scale") R = LA.scale(A, num("la-k"));
     if (op === "power") R = LA.multiply(A, A);
     const product = ["multiply", "reverse", "power"].includes(op);
-    selectedCell = [Math.min(selectedCell[0], R.length - 1), Math.min(selectedCell[1], R[0].length - 1)];
+    selectedCell = [
+      Math.min(selectedCell[0], R.length - 1),
+      Math.min(selectedCell[1], R[0].length - 1),
+    ];
     const [i, j] = selectedCell,
       left = op === "reverse" ? B : A,
       right = op === "reverse" ? A : op === "power" ? A : B;
-    const explanation = product ? `<div class="la-product-explanation"><strong>第 ${i + 1} 行 × 第 ${j + 1} 列</strong><p>${left[i].map((v, k) => `(${fmt(v)}) × (${fmt(right[k][j])})`).join(" + ")} = ${fmt(R[i][j], 6)}</p><small>点击结果中的其他元素，查看对应的行和列。</small></div>` : "";
+    const explanation = product
+      ? `<div class="la-product-explanation"><strong>第 ${i + 1} 行 × 第 ${j + 1} 列</strong><p>${left[i].map((v, k) => `(${fmt(v)}) × (${fmt(right[k][j])})`).join(" + ")} = ${fmt(R[i][j], 6)}</p><small>点击结果中的其他元素，查看对应的行和列。</small></div>`
+      : "";
     laMatrices([{ A: R, label: "运算结果" }]);
     laResult(
       (product
-        ? laHTMLMatrix(left, op === "reverse" ? "B：取这一行" : "A：取这一行", { row: i }) + laHTMLMatrix(right, op === "reverse" || op === "power" ? "A：取这一列" : "B：取这一列", { column: j })
+        ? laHTMLMatrix(left, op === "reverse" ? "B：取这一行" : "A：取这一行", {
+            row: i,
+          }) +
+          laHTMLMatrix(
+            right,
+            op === "reverse" || op === "power" ? "A：取这一列" : "B：取这一列",
+            { column: j },
+          )
         : laHTMLMatrix(A, "A") + laHTMLMatrix(B, "B")) +
-        laHTMLMatrix(R, "结果", product ? { cell: selectedCell, selectable: true } : {}) + explanation,
+        laHTMLMatrix(
+          R,
+          "结果",
+          product ? { cell: selectedCell, selectable: true } : {},
+        ) +
+        explanation,
       `${R.length} × ${R[0].length} 矩阵`,
       "紫色表示正数，橙色表示负数；颜色深浅表示绝对值。",
       R[0].map((_, j) => "第" + (j + 1) + "列"),
@@ -448,11 +676,17 @@ function laMatrix() {
   });
   const choose = (event) => {
     const cell = event.target.closest("[data-product-cell]");
-    if (!cell || (event.type === "keydown" && !["Enter", " "].includes(event.key))) return;
+    if (
+      !cell ||
+      (event.type === "keydown" && !["Enter", " "].includes(event.key))
+    )
+      return;
     event.preventDefault();
     selectedCell = cell.dataset.productCell.split(",").map(Number);
     update();
-    $("#la-result").querySelector(`[data-product-cell="${selectedCell.join(",")}"]`)?.focus({ preventScroll: true });
+    $("#la-result")
+      .querySelector(`[data-product-cell="${selectedCell.join(",")}"]`)
+      ?.focus({ preventScroll: true });
   };
   $("#la-result").addEventListener("click", choose);
   $("#la-result").addEventListener("keydown", choose);
@@ -545,11 +779,27 @@ function laTransform() {
 }
 function laInverse() {
   laSetup(
-    laMatrixInput("la-a", "系数方阵 A", [
-      [2, 1],
-      [1, 3],
-    ]) + laMatrixInput("la-b", "右端列向量 b", [[1], [2]]),
-    "逆矩阵把 Ax 还原为 x；克拉默法则用替换一列后的行列式计算同一个解。",
+    select("la-inverse-mode", "观察什么", [
+      ["cramer", "克拉默法则：替换一列"],
+      ["undo", "逆矩阵：还原一个向量"],
+    ]) +
+      range("la-cramer-col", "求哪个未知数：替换第几列", 1, 1, 2, 1) +
+      range(
+        "la-inverse-stage",
+        "还原过程：0 看 b，1 乘 A⁻¹，2 再乘 A",
+        0,
+        0,
+        2,
+        1,
+      ) +
+      '<details class="la-teach-settings"><summary>编辑 A 和 b</summary>' +
+      laMatrixInput("la-a", "系数方阵 A", [
+        [2, 1],
+        [1, 3],
+      ]) +
+      laMatrixInput("la-b", "右端列向量 b", [[1], [2]]) +
+      "</details>",
+    "选择一个未知数，看 b 替换矩阵中的哪一列，以及两个行列式怎样给出它的值。",
     "A⁻¹=adj(A)/det(A)；xᵢ=det(Aᵢ)/det(A)",
     [
       "输入 2～5 阶系数方阵和同样行数的 b。",
@@ -569,6 +819,17 @@ function laInverse() {
         A,
         b.map((r) => r[0]),
       );
+    const column = $("#la-cramer-col"),
+      stage = $("#la-inverse-stage"),
+      mode = $("#la-inverse-mode").value;
+    column.max = A.length;
+    column
+      .closest(".field")
+      .querySelector(".range-ends span:last-child").textContent = A.length;
+    column.closest(".field").hidden = mode !== "cramer";
+    stage.closest(".field").hidden = mode !== "undo";
+    column.disabled = mode !== "cramer";
+    stage.disabled = mode !== "undo";
     if (!inv) {
       laMatrices([{ A: sol.rref, label: "增广矩阵的行最简形" }]);
       laResult(
@@ -584,15 +845,101 @@ function laInverse() {
         const M = A.map((r, i) => r.map((v, k) => (k === j ? b[i][0] : v)));
         return [j + 1, LA.det(M), LA.det(M) / det, r[0]];
       });
-    laMatrices([
-      { A: inv, label: "逆矩阵 A⁻¹" },
-      { A: x, label: "解 x" },
-    ]);
+    const j = +column.value - 1,
+      step = +stage.value;
+    if (mode === "cramer") {
+      const M = A.map((row, i) =>
+        row.map((value, k) => (k === j ? b[i][0] : value)),
+      );
+      const compact = $("#plot").clientWidth < 480,
+        secondY = compact ? A.length * 46 + 82 : 0,
+        bottom = secondY + A.length * 46,
+        d = trigDrawing(compact ? 320 : 620, bottom + 150),
+        cell = 48;
+      for (const [matrix, left, offsetY, label, color] of [
+        [A, 34, 0, "原矩阵 A", orange],
+        [M, compact ? 34 : 340, secondY, `第 ${j + 1} 列换成 b`, teal],
+      ]) {
+        d.text(left, offsetY + 30, label, color, 18);
+        matrix.forEach((row, r) =>
+          row.forEach((value, c) => {
+            d.raw(
+              `<rect x="${left + c * cell}" y="${offsetY + 52 + r * 46}" width="43" height="40" rx="5" fill="${c === j ? (matrix === A ? "#fff0df" : "#dff3ec") : "#f6f5fa"}"${c === j ? ` stroke="${color}" stroke-width="2"` : ""}/>`,
+            );
+            d.text(
+              left + c * cell + 21.5,
+              offsetY + 79 + r * 46,
+              fmt(value, 4),
+              "#31334d",
+              17,
+              "middle",
+            );
+          }),
+        );
+      }
+      d.text(
+        34,
+        87 + bottom,
+        `det(A)=${fmt(det)}  det(A${j + 1})=${fmt(rows[j][1])}`,
+        purple,
+        compact ? 16 : 18,
+      );
+      d.text(
+        34,
+        119 + bottom,
+        `x${j + 1} = ${fmt(rows[j][1])} / ${fmt(det)} = ${fmt(x[j][0])}`,
+        teal,
+        20,
+      );
+      d.finish();
+      $("#plot-caption").textContent =
+        `橙色：原来的第 ${j + 1} 列 · 青色：替入的列向量 b。其他列保持原样。`;
+    } else {
+      if (A.length === 2) {
+        const original = b.map((row) => row[0]),
+          solved = x.map((row) => row[0]);
+        laPlot(
+          (f) => {
+            f.line([0, 0], original, teal, step === 1 ? "5 4" : "", 3);
+            f.point(
+              ...original,
+              teal,
+              step === 1,
+              step === 2 ? "Ax = b（回到起点）" : "b",
+            );
+            if (step >= 1) {
+              f.line([0, 0], solved, purple, step === 2 ? "5 4" : "", 3);
+              f.point(...solved, purple, step === 2, "x = A⁻¹b");
+              f.line(original, solved, orange, "4 4", 1.5);
+            }
+          },
+          Math.max(3, ...[...original, ...solved].map((v) => Math.abs(v) + 1)),
+        );
+      } else
+        laMatrices([
+          {
+            A: step === 1 ? x : b,
+            label: ["起点：向量 b", "乘 A⁻¹ 后：x", "再乘 A 后：回到 b"][step],
+          },
+        ]);
+      $("#plot-caption").textContent = [
+        "从给定的向量 b 出发。",
+        "乘以逆矩阵，把 b 还原为 x。",
+        "再乘 A，得到原来的 b：A(A⁻¹b)=b。",
+      ][step];
+    }
     laResult(
-      laHTMLMatrix(C, "伴随矩阵 adj(A)") +
-        laHTMLMatrix(LA.multiply(A, inv), "AA⁻¹"),
+      `<p class="la-live-explanation">${mode === "cramer" ? `第 ${j + 1} 列对应 x${j + 1}。替换后行列式为 ${fmt(rows[j][1])}，除以原行列式 ${fmt(det)}，得到 x${j + 1}=${fmt(x[j][0])}。` : ["观察 b 的位置，下一步用 A⁻¹ 找到它的原像。", "此时的 x 满足 Ax=b。", "逆变换与原变换相继作用，回到起始向量。"][step]}</p>` +
+        '<details class="la-disclosure"><summary>查看完整解、逆矩阵与伴随矩阵</summary><div class="la-disclosure-content">' +
+        laHTMLMatrix(x, "解 x") +
+        laHTMLMatrix(inv, "逆矩阵 A⁻¹") +
+        laHTMLMatrix(C, "伴随矩阵 adj(A)") +
+        laHTMLMatrix(LA.multiply(A, inv), "AA⁻¹") +
+        "</div></details>",
+      mode === "cramer"
+        ? `x${j + 1}=${fmt(x[j][0])}`
+        : ["给定 b", "A⁻¹b = x", "Ax = b"][step],
       `det(A)=${fmt(det)}`,
-      "表格比较每个未知数的两种求法。",
       ["未知数", "替换列行列式", "克拉默解", "逆矩阵解"],
       rows,
     );
@@ -600,55 +947,151 @@ function laInverse() {
 }
 function laBlocks() {
   laSetup(
-    laMatrixInput("la-a", "矩阵 A", laSample(4)) +
-      laMatrixInput("la-b", "矩阵 B", [
-        [1, 2, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 2, 1],
-        [0, 0, 1, 1],
+    range("la-split", "把公共维度切在哪里", 1, 1, 2, 1) +
+      '<details class="la-teach-settings"><summary>编辑矩阵 A 和 B</summary>' +
+      laMatrixInput("la-a", "矩阵 A", [
+        [1, 2, 3],
+        [4, 5, 6],
       ]) +
-      range("la-split", "公共维度切分位置", 2, 1, 3, 1),
-    "把乘法的求和按公共维度拆开，两个分块乘积相加就是完整乘积。",
+      laMatrixInput("la-b", "矩阵 B", [
+        [1, 2],
+        [2, 1],
+        [1, 1],
+      ]) +
+      "</details>" +
+      '<input id="la-block-row" type="hidden" value="0"><input id="la-block-column" type="hidden" value="0">',
+    "移动分界线，再点一个结果元素：两块各算一部分，相加仍是同一个乘积。",
     "AB = A左 B上 + A右 B下",
-    [
-      "输入相容的矩阵。",
-      "改变切分位置，观察两个部分的贡献。",
-      "比较相加结果与完整 AB。",
-    ],
+    [],
   );
-  laBind(() => {
+  const update = laBind(() => {
     const A = laRead("la-a"),
       B = laRead("la-b");
     if (A[0].length !== B.length || B.length < 2)
       throw Error("A 的列数需等于 B 的行数，公共维度至少为 2。");
-    const e = $("#la-split");
-    e.max = B.length - 1;
-    e
+    const slider = $("#la-split");
+    slider.max = B.length - 1;
+    slider
       .closest(".field")
-      .querySelector(".range-ends span:last-child").textContent = e.max;
-    const k = +e.value,
-      L = LA.multiply(
-        A.map((r) => r.slice(0, k)),
-        B.slice(0, k),
+      .querySelector(".range-ends span:last-child").textContent = slider.max;
+    const split = +slider.value,
+      row = Math.max(0, Math.min(A.length - 1, +$("#la-block-row").value)),
+      column = Math.max(
+        0,
+        Math.min(B[0].length - 1, +$("#la-block-column").value),
       ),
-      R = LA.multiply(
-        A.map((r) => r.slice(k)),
-        B.slice(k),
-      ),
-      sum = LA.add(L, R);
-    laMatrices([
-      { A: L, label: "A左 B上" },
-      { A: R, label: "A右 B下" },
-      { A: sum, label: "两部分相加 = AB" },
-    ]);
+      calculation = LABasicTeaching.blockProduct(A, B, split, row, column),
+      narrow = $("#plot").clientWidth < 540,
+      width = narrow ? 400 : 760,
+      cell = narrow ? 48 : 52,
+      firstX = narrow ? (width - A[0].length * cell) / 2 : 55,
+      secondX = narrow ? (width - B[0].length * cell) / 2 : 435,
+      secondY = narrow ? 160 + A.length * cell : 80,
+      resultY = Math.max(80 + A.length * cell, secondY + B.length * cell) + 105,
+      resultX = (width - B[0].length * cell) / 2,
+      d = trigDrawing(width, resultY + A.length * cell + 45);
+    $("#la-block-row").value = row;
+    $("#la-block-column").value = column;
+    d.raw(
+      LABasicTeaching.matrixSVG(A, {
+        x: firstX,
+        y: 80,
+        cell,
+        label: "A（" + A.length + " × " + A[0].length + "）",
+        splitColumns: split,
+        rowFocus: row,
+      }),
+    );
+    d.raw(
+      LABasicTeaching.matrixSVG(B, {
+        x: secondX,
+        y: secondY,
+        cell,
+        label: "B（" + B.length + " × " + B[0].length + "）",
+        splitRows: split,
+        columnFocus: column,
+      }),
+    );
+    d.raw(
+      LABasicTeaching.matrixSVG(calculation.result, {
+        x: resultX,
+        y: resultY,
+        cell,
+        label: "AB：点一个结果元素",
+        selected: [row, column],
+        kind: "block-result",
+      }),
+    );
+    d.finish();
+    const termText = (terms) =>
+        terms
+          .map((term) => "(" + fmt(term.left) + ") × (" + fmt(term.right) + ")")
+          .join(" + "),
+      firstDimensions =
+        A.length + "×" + split + " · " + split + "×" + B[0].length,
+      secondDimensions =
+        A.length +
+        "×" +
+        (B.length - split) +
+        " · " +
+        (B.length - split) +
+        "×" +
+        B[0].length;
     laResult(
-      laHTMLMatrix(A, "A") + laHTMLMatrix(B, "B"),
-      `公共维度 ${B.length} = ${k} + ${B.length - k}`,
-      "分块乘法保留乘法顺序。",
-      sum[0].map((_, j) => "第" + (j + 1) + "列"),
-      sum,
+      '<div class="lb-block-note"><span class="lb-part-a">紫块：A左 × B上（' +
+        firstDimensions +
+        '）</span><span class="lb-part-b">橙块：A右 × B下（' +
+        secondDimensions +
+        '）</span></div><div class="lb-block-calculation"><strong>结果第 ' +
+        (row + 1) +
+        " 行、第 " +
+        (column + 1) +
+        ' 列，来自 A 的这一行与 B 的这一列</strong><div class="lb-equation"><span class="lb-part-a">' +
+        termText(calculation.firstTerms) +
+        '</span> + <span class="lb-part-b">' +
+        termText(calculation.secondTerms) +
+        '</span></div><div class="lb-equation"><span class="lb-part-a">' +
+        fmt(calculation.firstValue) +
+        '</span> + <span class="lb-part-b">' +
+        fmt(calculation.secondValue) +
+        "</span> = <strong>" +
+        fmt(calculation.result[row][column]) +
+        '</strong></div></div><p class="lb-result-hint">再移动分界线：两部分的贡献重新分配，完整乘积保持不变。</p>',
+      "第 " +
+        (row + 1) +
+        " 行、第 " +
+        (column + 1) +
+        " 列 = " +
+        fmt(calculation.result[row][column]),
+      "公共维度 " + B.length + " = " + split + " + " + (B.length - split),
+      calculation.result[0].map((_, j) => "第" + (j + 1) + "列"),
+      calculation.result,
     );
   });
+  const choose = (event) => {
+    const target = event.target.closest('[data-lb-kind="block-result"]');
+    if (
+      !target ||
+      (event.type === "keydown" && !["Enter", " "].includes(event.key))
+    )
+      return;
+    event.preventDefault();
+    const [row, column] = target.dataset.lbCell.split(",").map(Number);
+    $("#la-block-row").value = row;
+    $("#la-block-column").value = column;
+    update();
+    $("#plot")
+      .querySelector(
+        '[data-lb-kind="block-result"][data-lb-cell="' +
+          row +
+          "," +
+          column +
+          '"]',
+      )
+      ?.focus({ preventScroll: true });
+  };
+  $("#plot").addEventListener("click", choose);
+  $("#plot").addEventListener("keydown", choose);
 }
 function laIndexSets(n, k) {
   if (k === 0) return [[]];
@@ -681,7 +1124,8 @@ function laElimination() {
       [1, 2, 1],
       [2, 4, 3],
       [1, 1, 0],
-    ]) + range("la-step", "行变换步骤", 0, 0, 1, 1) +
+    ]) +
+      range("la-step", "行变换步骤", 0, 0, 1, 1) +
       '<div class="la-step-controls" aria-label="消元步骤"><button type="button" data-step="first" aria-label="回到初始矩阵">起点</button><button type="button" data-step="previous">上一步</button><button type="button" data-step="next">下一步</button><button type="button" data-step="last" aria-label="查看最后一步">终点</button></div>',
     "初等行变换保持矩阵的秩；主元数与最高阶非零子式的阶数相同。",
     "初等行变换 ⇔ 左乘初等矩阵 E；rank(A)=最高阶非零子式的阶数",
@@ -702,8 +1146,22 @@ function laElimination() {
     const index = +e.value,
       step = r.steps[index],
       minor = laRankMinor(A, r.rank);
-    for (const button of $$("[data-step]")) button.disabled = ["first", "previous"].includes(button.dataset.step) ? index === 0 : index === r.steps.length - 1;
-    laMatrices([{ A: step.matrix, label: step.label }]);
+    for (const button of $$("[data-step]"))
+      button.disabled = ["first", "previous"].includes(button.dataset.step)
+        ? index === 0
+        : index === r.steps.length - 1;
+    const changed =
+      index === 0
+        ? []
+        : step.matrix.flatMap((row, i) =>
+            row.flatMap((value, j) =>
+              value !== r.steps[index - 1].matrix[i][j] ? [[i, j]] : [],
+            ),
+          );
+    laMatrices([{ A: step.matrix, label: step.label, highlight: changed }]);
+    $("#plot-caption").textContent = index
+      ? "青色边框标出这一步改变的元素。"
+      : "先看初始矩阵，再点击下一步。";
     const operation =
       index > 0
         ? laHTMLMatrix(step.elementary, "初等矩阵 E") +
@@ -715,27 +1173,35 @@ function laElimination() {
         `<p>取原矩阵第 ${minor.rows.map((x) => x + 1).join("、")} 行，第 ${minor.columns.map((x) => x + 1).join("、")} 列，子式值为 ${fmt(minor.det, 6)}。${r.rank < Math.min(A.length, A[0].length) ? "所有更高阶子式为零。" : "它已达到矩阵允许的最高阶数。"}</p>`
       : "<p>所有元素为零，秩为 0。</p>";
     laResult(
-      operation +
-        laHTMLMatrix(r.matrix, "最终行最简形") +
-        evidence +
-        `<ol class="la-operation-list" aria-label="全部消元步骤">${r.steps.map((s, i) => `<li><button type="button" data-jump-step="${i}"${i === index ? ' aria-current="step"' : ""}>${i + 1}. ${esc(s.label)}</button></li>`).join("")}</ol>`,
+      `<details class="la-disclosure"><summary>这一步对应哪个初等矩阵</summary><div class="la-disclosure-content">${operation}</div></details>` +
+        `<details class="la-disclosure"><summary>为什么矩阵的秩是 ${r.rank}</summary><div class="la-disclosure-content">${evidence}</div></details>` +
+        `<details class="la-disclosure"><summary>跳到指定步骤</summary><ol class="la-operation-list" aria-label="全部消元步骤">${r.steps.map((s, i) => `<li><button type="button" data-jump-step="${i}"${i === index ? ' aria-current="step"' : ""}>${i + 1}. ${esc(s.label)}</button></li>`).join("")}</ol></details>`,
       `rank(A)=${r.rank}`,
       `第 ${index + 1}/${r.steps.length} 幅：${step.label}`,
       step.matrix[0].map((_, j) => "第" + (j + 1) + "列"),
       step.matrix,
     );
   });
-  for (const button of $$("[data-step]")) button.addEventListener("click", () => {
-    const slider = $("#la-step"), action = button.dataset.step;
-    slider.value = action === "first" ? 0 : action === "last" ? slider.max : +slider.value + (action === "next" ? 1 : -1);
-    update();
-  });
+  for (const button of $$("[data-step]"))
+    button.addEventListener("click", () => {
+      const slider = $("#la-step"),
+        action = button.dataset.step;
+      slider.value =
+        action === "first"
+          ? 0
+          : action === "last"
+            ? slider.max
+            : +slider.value + (action === "next" ? 1 : -1);
+      update();
+    });
   $("#la-result").addEventListener("click", (event) => {
     const button = event.target.closest("[data-jump-step]");
     if (!button) return;
     $("#la-step").value = button.dataset.jumpStep;
     update();
-    $("#la-result").querySelector(`[data-jump-step="${button.dataset.jumpStep}"]`)?.focus({ preventScroll: true });
+    $("#la-result")
+      .querySelector(`[data-jump-step="${button.dataset.jumpStep}"]`)
+      ?.focus({ preventScroll: true });
   });
 }
 function laSystems() {
@@ -885,17 +1351,24 @@ function laVectors() {
   });
 }
 function laComposeSolution(particular, basis, parameters) {
-  return particular.map((value, i) => basis.reduce((sum, vector, j) => sum + parameters[j] * vector[i], value));
+  return particular.map((value, i) =>
+    basis.reduce((sum, vector, j) => sum + parameters[j] * vector[i], value),
+  );
 }
 function laNullspace() {
   laSetup(
-    laMatrixInput("la-a", "系数矩阵 A", [
-      [1, 2, -1],
-      [2, 4, -2],
+    select("la-solution-example", "从一个例子开始", [
+      ["line", "x + y = 2：一条解直线"],
+      ["homogeneous", "x + y = 0：过原点的解直线"],
+      ["two-free", "三个未知数、两个自由参数"],
+      ["unique", "两个方程交于一个点"],
     ]) +
-      laMatrixInput("la-b", "右端列向量 b", [[1], [2]]) +
-      `<div class="la-free-parameters">${Array.from({ length: 5 }, (_, i) => range(i === 0 ? "la-free" : `la-free-${i + 1}`, `自由参数 t${["₁", "₂", "₃", "₄", "₅"][i]}`, i === 0 ? 1 : 0, -3, 3, 0.1)).join("")}</div>`,
-    "齐次解空间的基叫基础解系。非齐次方程的所有解是一个特解加上齐次通解。",
+      `<div class="la-free-parameters">${Array.from({ length: 5 }, (_, i) => range(i === 0 ? "la-free" : `la-free-${i + 1}`, `自由参数 t${["₁", "₂", "₃", "₄", "₅"][i]}`, i === 0 ? 1 : 0, -3, 3, 0.1)).join("")}</div>` +
+      '<details class="la-teach-settings"><summary>编辑方程组 A 和 b</summary>' +
+      laMatrixInput("la-a", "系数矩阵 A", [[1, 1]]) +
+      laMatrixInput("la-b", "右端列向量 b", [[2]]) +
+      "</details>",
+    "拖动自由参数：解沿着整条直线移动，代回方程的结果始终相同。再把右端改成 0，比较两条解直线。",
     "x = xₚ + t₁v₁ + … + tₖvₖ",
     [
       "编辑系数矩阵和右端列向量。",
@@ -903,6 +1376,29 @@ function laNullspace() {
       "分别调整每个自由参数，核对新解仍满足 Ax=b。",
     ],
   );
+  $("#la-solution-example").addEventListener("change", () => {
+    const kind = $("#la-solution-example").value;
+    const [A, b] =
+      kind === "two-free"
+        ? [
+            [
+              [1, 2, -1],
+              [2, 4, -2],
+            ],
+            [[1], [2]],
+          ]
+        : kind === "unique"
+          ? [
+              [
+                [1, 1],
+                [1, -1],
+              ],
+              [[2], [0]],
+            ]
+          : [[[1, 1]], [[kind === "homogeneous" ? 0 : 2]]];
+    laWrite("la-a", A);
+    laWrite("la-b", b);
+  });
   laBind(() => {
     const A = laRead("la-a"),
       b = laRead("la-b");
@@ -914,7 +1410,10 @@ function laNullspace() {
     );
     const parameterInputs = $$(".la-free-parameters input"),
       count = s.kind === "none" ? 0 : s.basis.length;
-    parameterInputs.forEach((input, i) => { input.closest(".field").hidden = i >= count; input.disabled = i >= count; });
+    parameterInputs.forEach((input, i) => {
+      input.closest(".field").hidden = i >= count;
+      input.disabled = i >= count;
+    });
     if (s.kind === "none") {
       laMatrices([{ A: s.rref, label: "不相容的增广矩阵" }]);
       laResult(
@@ -924,22 +1423,72 @@ function laNullspace() {
       );
       return;
     }
-    const parameters = parameterInputs.slice(0, count).map((input) => +input.value),
+    const parameters = parameterInputs
+        .slice(0, count)
+        .map((input) => +input.value),
       x = laComposeSolution(s.particular, s.basis, parameters),
       ax = LA.multiply(
         A,
         x.map((v) => [v]),
       );
-    laMatrices([
-      { A: x.map((v) => [v]), label: "当前解 x" },
-      { A: ax, label: "代回 Ax" },
-    ]);
+    if (x.length === 2) {
+      const extent = Math.max(6, ...s.particular.map((v) => Math.abs(v) + 2));
+      laPlot((f, d) => {
+        if (count === 1) {
+          const direction = s.basis[0];
+          f.line(
+            s.particular.map((v, i) => v - 30 * direction[i]),
+            s.particular.map((v, i) => v + 30 * direction[i]),
+            teal,
+            "",
+            3,
+          );
+          f.line(s.particular, x, orange, "", 5);
+        }
+        if (count === 2) {
+          f.path(
+            [
+              [-extent, -extent],
+              [extent, -extent],
+              [extent, extent],
+              [-extent, extent],
+              [-extent, -extent],
+            ],
+            teal,
+            1,
+            "",
+            "#eff8f5",
+          );
+          d.text(85, 62, "整个平面都是解", teal, 18);
+        }
+        f.point(...s.particular, teal, true, "特解 xₚ");
+        f.point(...x, purple, false, `当前解 (${fmt(x[0])}, ${fmt(x[1])})`);
+        f.label(extent * 0.92, -0.35, "x", "#526273", 16);
+        f.label(0.3, extent * 0.9, "y", "#526273", 16);
+      }, extent);
+      $("#plot-caption").textContent =
+        count === 1
+          ? "青色：全部解 · 空心点：一个特解 · 紫色点：当前参数给出的解"
+          : count === 0
+            ? "两个条件共同确定这个唯一的解。"
+            : "两个参数分别沿两个独立方向移动。";
+    } else {
+      laMatrices([{ A: x.map((v) => [v]), label: "当前解的各个分量" }]);
+      $("#plot-caption").textContent =
+        "分别改变自由参数，下面每一行都会代回原方程核对。";
+    }
+    const substitutions = A.map(
+      (row, i) =>
+        `<span>${row.map((a, j) => `(${fmt(a)})×(${fmt(x[j])})`).join(" + ")} = ${fmt(ax[i][0])} = b${i + 1}</span>`,
+    ).join("");
     laResult(
-      laHTMLMatrix(
-        s.particular.map((v) => [v]),
-        "特解 xₚ",
-      ) +
+      `<div class="la-substitution" aria-label="代回原方程">${substitutions}</div>` +
         `<p class="la-parameter-formula">x = xₚ${parameters.map((value, i) => ` + (${fmt(value)})v${["₁", "₂", "₃", "₄", "₅"][i]}`).join("")}</p>` +
+        '<details class="la-disclosure"><summary>特解和基础解系怎样组成这个解</summary><div class="la-disclosure-content">' +
+        laHTMLMatrix(
+          s.particular.map((v) => [v]),
+          "特解 xₚ",
+        ) +
         s.basis
           .map((v, i) =>
             laHTMLMatrix(
@@ -947,7 +1496,8 @@ function laNullspace() {
               "基础解系 v" + (i + 1),
             ),
           )
-          .join(""),
+          .join("") +
+        "</div></details>",
       `${s.basis.length} 个自由参数`,
       `rank(A)=${s.rank}；n−r=${A[0].length - s.rank}`,
       ["分量", "当前解"],

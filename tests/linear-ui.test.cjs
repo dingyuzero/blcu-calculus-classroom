@@ -13,7 +13,6 @@ const source = fs.readFileSync(
 );
 const ids = [
   "main",
-  "permutations",
   "cofactors",
   "matrix",
   "transform",
@@ -63,11 +62,18 @@ function harness(id, saved = {}) {
       insertAdjacentHTML() {},
       closest: () => field,
       querySelector: () => null,
+      querySelectorAll: () => [],
       addEventListener(event, callback) {
         (listeners[event] ||= []).push(callback);
       },
       dispatch(event, detail = {}) {
-        for (const callback of listeners[event] || []) callback({ type: event, target: element, preventDefault() {}, ...detail });
+        for (const callback of listeners[event] || [])
+          callback({
+            type: event,
+            target: element,
+            preventDefault() {},
+            ...detail,
+          });
       },
       get value() {
         return value;
@@ -105,8 +111,8 @@ function harness(id, saved = {}) {
       inspectNumbers(args);
       const [x, y, width, height, left, right, bottom, top] = args;
       return {
-        X: value => x + ((value - left) / (right - left)) * width,
-        Y: value => y + height - ((value - bottom) / (top - bottom)) * height,
+        X: (value) => x + ((value - left) / (right - left)) * width,
+        Y: (value) => y + height - ((value - bottom) / (top - bottom)) * height,
         line: inspectNumbers,
         path: inspectNumbers,
         point: (...values) => inspectNumbers(values),
@@ -116,6 +122,7 @@ function harness(id, saved = {}) {
   };
   const context = {
     LA,
+    LABasicTeaching: require("../dist/linear-basic-teaching.js"),
     LAMatrixEditor: { ...matrixEditor, mount() {}, sync() {} },
     console,
     currentModule: id,
@@ -125,12 +132,16 @@ function harness(id, saved = {}) {
     teal: "#318b88",
     topics: [],
     chapterModules: {},
-    $: (selector) => selector === "#la-order" && !nodes.has(selector) ? null : node(selector),
+    $: (selector) =>
+      selector === "#la-order" && !nodes.has(selector) ? null : node(selector),
     $$: (selector) => {
-      if (selector === "[data-step]") return Array.from(nodes.values()).filter((e) => e.dataset.step);
+      if (selector === "[data-step]")
+        return Array.from(nodes.values()).filter((e) => e.dataset.step);
       if (selector.includes(".la-editor")) return [];
-      if (selector === ".la-free-parameters input") return controls.filter((e) => e.id.startsWith("la-free"));
-      if (selector.includes("range")) return controls.filter((e) => e.type === "range");
+      if (selector === ".la-free-parameters input")
+        return controls.filter((e) => e.id.startsWith("la-free"));
+      if (selector.includes("range"))
+        return controls.filter((e) => e.type === "range");
       return controls;
     },
     num: (name) => +node("#" + name).value,
@@ -153,7 +164,12 @@ function harness(id, saved = {}) {
         /<textarea id="([^"]+)"[^>]*>([\s\S]*?)<\/textarea>/g,
       ))
         node("#" + match[1], "TEXTAREA").value = match[2];
-      for (const match of fields.matchAll(/<button[^>]+data-step="([^"]+)"/g)) node("step-" + match[1], "BUTTON").dataset.step = match[1];
+      for (const match of fields.matchAll(
+        /<input id="([^"]+)" type="hidden" value="([^"]+)"/g,
+      ))
+        node("#" + match[1], "INPUT", "hidden").value = match[2];
+      for (const match of fields.matchAll(/<button[^>]+data-step="([^"]+)"/g))
+        node("step-" + match[1], "BUTTON").dataset.step = match[1];
       // The page scaffold restores once while range controls still have their
       // static HTML bounds. laBind must derive dynamic bounds and restore again.
       context.restoreControls();
@@ -161,16 +177,19 @@ function harness(id, saved = {}) {
     metric: () => "",
     setMath() {},
     saveControls() {
-      storedControls = Object.fromEntries(controls.map(e => [e.id, e.value]));
+      storedControls = Object.fromEntries(controls.map((e) => [e.id, e.value]));
       saveHistory.push(plain(storedControls));
     },
     restoreControls() {
-      for (const e of controls) if (typeof storedControls[e.id] === "string") {
-        e.value = storedControls[e.id];
-        node("#" + e.id + "-value").textContent = e.value;
-      }
+      for (const e of controls)
+        if (typeof storedControls[e.id] === "string") {
+          e.value = storedControls[e.id];
+          node("#" + e.id + "-value").textContent = e.value;
+        }
     },
-    stateKey() { return "linear"; },
+    stateKey() {
+      return "linear";
+    },
     trigDrawing: () => drawing,
     values(headline, detail) {
       currentMetrics = { headline, detail };
@@ -210,9 +229,16 @@ function harness(id, saved = {}) {
       return api;
     },
     element: (name) => node("#" + name),
-    step(action) { node("step-" + action).dispatch("click"); return api; },
+    step(action) {
+      node("step-" + action).dispatch("click");
+      return api;
+    },
     productCell(row, column) {
-      node("#la-result").dispatch("click", { target: { closest: () => ({ dataset: { productCell: `${row},${column}` } }) } });
+      node("#la-result").dispatch("click", {
+        target: {
+          closest: () => ({ dataset: { productCell: `${row},${column}` } }),
+        },
+      });
       return api;
     },
     get metrics() {
@@ -246,16 +272,29 @@ function harness(id, saved = {}) {
   return api;
 }
 
-test("all twelve initial demonstrations render numeric results", () => {
+test("all basic matrix demonstrations render numeric results", () => {
   for (const id of ids) harness(id).good();
 });
 
 test("matrix multiplication selects the corresponding row and column for any result cell", () => {
   const page = harness("matrix");
-  page.input("la-a", [[1, 2, 3], [4, 5, 6]]).input("la-b", [[1, 2], [3, 4], [5, 6]]).good();
+  page
+    .input("la-a", [
+      [1, 2, 3],
+      [4, 5, 6],
+    ])
+    .input("la-b", [
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ])
+    .good();
   page.productCell(1, 1).good();
   assert.match(page.html, /第 2 行 × 第 2 列/);
-  assert.match(page.html, /\(4\) × \(2\) \+ \(5\) × \(4\) \+ \(6\) × \(6\) = 64/);
+  assert.match(
+    page.html,
+    /\(4\) × \(2\) \+ \(5\) × \(4\) \+ \(6\) × \(6\) = 64/,
+  );
   page.input("la-operation", "transpose").good();
   assert.doesNotMatch(page.html, /data-product-cell/);
 });
@@ -269,7 +308,8 @@ test("matrix row resizing keeps the right-hand vector aligned and preserves exis
 });
 
 test("elimination step buttons move through and persist the existing calculation", () => {
-  const page = harness("elimination"), slider = page.element("la-step");
+  const page = harness("elimination"),
+    slider = page.element("la-step");
   assert.equal(+slider.value, 0);
   page.step("next").good();
   assert.equal(+slider.value, 1);
@@ -283,24 +323,40 @@ test("elimination step buttons move through and persist the existing calculation
 });
 
 test("all active nullspace sliders change the solution and follow the actual nullity", () => {
-  const page = harness("nullspace"), A = [[1, 2, -1, 3, 0], [2, 4, -2, 6, 0]];
-  page.input("la-a", A).input("la-free", 0.5).input("la-free-2", -1.2).input("la-free-3", 2).input("la-free-4", -3).good();
+  const page = harness("nullspace"),
+    A = [
+      [1, 2, -1, 3, 0],
+      [2, 4, -2, 6, 0],
+    ];
+  page.input("la-solution-example", "two-free").good();
+  page
+    .input("la-a", A)
+    .input("la-free", 0.5)
+    .input("la-free-2", -1.2)
+    .input("la-free-3", 2)
+    .input("la-free-4", -3)
+    .good();
   const x = page.table.rows.map((row) => row[1]);
-  LA.multiply(A, x.map((value) => [value])).forEach((row, i) => near(row[0], [1, 2][i]));
+  LA.multiply(
+    A,
+    x.map((value) => [value]),
+  ).forEach((row, i) => near(row[0], [1, 2][i]));
   assert.equal(page.element("la-free-4").disabled, false);
   assert.equal(page.element("la-free-5").disabled, true);
   assert.match(page.html, /\(-3\)v₄/);
   page.input("la-a", LA.eye(3)).good();
   assert.equal(page.element("la-free").disabled, true);
-  page.input("la-a", [[0, 0, 0, 0, 0]]).input("la-b", [[0]]).good();
+  page
+    .input("la-a", [[0, 0, 0, 0, 0]])
+    .input("la-b", [[0]])
+    .good();
   assert.equal(page.element("la-free-5").disabled, false);
   page.input("la-free-5", 2.4).good();
   near(page.table.rows[4][1], 2.4);
 });
 
-test("orders 2 to 5, determinant examples and permutation sums agree", () => {
-  const det = harness("main"),
-    permutations = harness("permutations");
+test("orders 2 to 5 determinant examples agree with known values", () => {
+  const det = harness("main");
   const expected = [7, 30, 157, 972];
   for (let n = 2; n <= 5; n++) {
     det.input("la-order", n).input("la-example", "normal").good();
@@ -313,14 +369,7 @@ test("orders 2 to 5, determinant examples and permutation sums agree", () => {
     det.input("la-example", "singular").good();
     assert.equal(det.table.rows[0][1], 0);
     assert.equal(det.table.rows[0][2], n - 1);
-    permutations.input("la-order", n).input("la-term", 120).good();
-    near(
-      permutations.table.rows.reduce((sum, row) => sum + row[3], 0),
-      expected[n - 2],
-    );
   }
-  permutations.input("la-order", 2).good();
-  assert.equal(permutations.element("la-term").value, "2");
 });
 
 test("every row and column cofactor expansion works through fifth order", () => {
@@ -333,12 +382,12 @@ test("every row and column cofactor expansion works through fifth order", () => 
       (a, b) => a * b,
       1,
     );
-    ui.input("la-a", A);
+    ui.input("la-a", A).input("la-cofactor-mode", "expand");
     for (const direction of ["row", "column"])
       for (let index = 1; index <= n; index++) {
         ui.input("la-direction", direction).input("la-index", index).good();
         near(
-          ui.table.rows.reduce((sum, row) => sum + row[4], 0),
+          ui.table.rows.reduce((sum, row) => sum + row[6], 0),
           determinant,
         );
       }
@@ -347,8 +396,10 @@ test("every row and column cofactor expansion works through fifth order", () => 
       ["scale", 2],
       ["add", 1],
     ]) {
-      ui.input("la-property", operation).good();
-      near(LA.det(ui.matrices[1].A), determinant * multiplier);
+      ui.input("la-cofactor-mode", "properties")
+        .input("la-property", operation)
+        .good();
+      near(ui.table.rows[0][2], determinant * multiplier);
     }
   }
   ui.input("la-a", [
@@ -359,13 +410,23 @@ test("every row and column cofactor expansion works through fifth order", () => 
 });
 test("determinant interpretation follows rank despite floating point cancellation", () => {
   const ui = harness("main");
-  ui.input("la-a", [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.1, 0.2, 0.3]]).good();
+  ui.input("la-a", [
+    [0.1, 0.2, 0.3],
+    [0.4, 0.5, 0.6],
+    [0.1, 0.2, 0.3],
+  ]).good();
   assert.equal(ui.table.rows[0][2], 2);
   assert.doesNotMatch(ui.html, /A 可逆/);
   assert.match(ui.html, /不能张成/);
-  ui.input("la-a", [[1, 2, 3], [4, 5, 6]]);
+  ui.input("la-a", [
+    [1, 2, 3],
+    [4, 5, 6],
+  ]);
   assert.match(ui.error, /方阵/);
-  ui.input("la-a", [[1, 2], [3, 4]]).good();
+  ui.input("la-a", [
+    [1, 2],
+    [3, 4],
+  ]).good();
   assert.match(ui.html, /A 可逆/);
 });
 
@@ -513,13 +574,20 @@ test("elimination steps clamp when the input changes and support rectangular ran
 test("refresh restores dynamic slider positions after deriving bounds without overwriting the saved value", () => {
   const elimination = harness("elimination").input("la-step", 8).good();
   assert.equal(elimination.element("la-step").value, "8");
-  const permutations = harness("permutations").input("la-order", 5).input("la-term", 120).good();
-  const five = Array.from({ length: 5 }, (_, i) => Array.from({ length: 5 }, (_, j) => i === j ? i + 2 : 0));
-  const cofactors = harness("cofactors").input("la-a", five).input("la-index", 5).good();
-  const blocks = harness("blocks").input("la-a", five).input("la-b", five).input("la-split", 4).good();
+  const five = Array.from({ length: 5 }, (_, i) =>
+    Array.from({ length: 5 }, (_, j) => (i === j ? i + 2 : 0)),
+  );
+  const cofactors = harness("cofactors")
+    .input("la-a", five)
+    .input("la-index", 5)
+    .good();
+  const blocks = harness("blocks")
+    .input("la-a", five)
+    .input("la-b", five)
+    .input("la-split", 4)
+    .good();
   for (const [id, previous, slider, expected] of [
     ["elimination", elimination, "la-step", "8"],
-    ["permutations", permutations, "la-term", "120"],
     ["cofactors", cofactors, "la-index", "5"],
     ["blocks", blocks, "la-split", "4"],
   ]) {
@@ -527,7 +595,11 @@ test("refresh restores dynamic slider positions after deriving bounds without ov
     assert.equal(restored.element(slider).value, expected, id);
     assert.equal(restored.element(slider + "-value").textContent, expected, id);
     assert.equal(restored.saved[slider], expected, id);
-    assert.equal(restored.saveHistory.length, 1, 'the preliminary bound calculation must not save');
+    assert.equal(
+      restored.saveHistory.length,
+      1,
+      "the preliminary bound calculation must not save",
+    );
     assert.equal(restored.saveHistory[0][slider], expected, id);
     assert.deepEqual(restored.table, previous.table, id);
     assert.deepEqual(restored.metrics, previous.metrics, id);
@@ -556,12 +628,23 @@ test("three system presets and rectangular systems display the correct ranks", (
 });
 
 test("nullspace vectors are used as columns and every generated solution satisfies Ax=b", () => {
-  const ui = harness("nullspace");
+  const ui = harness("nullspace")
+    .input("la-solution-example", "two-free")
+    .good();
   for (const t of [-2, 0, 1.5]) {
     ui.input("la-free", t).good();
-    assert.deepEqual(ui.matrices[1].A, [[1], [2]]);
-    assert.equal(ui.matrices[0].A.length, 3);
-    assert.ok(ui.matrices[0].A.every((row) => row.length === 1));
+    const x = ui.table.rows.map((row) => [row[1]]);
+    assert.deepEqual(
+      LA.multiply(
+        [
+          [1, 2, -1],
+          [2, 4, -2],
+        ],
+        x,
+      ),
+      [[1], [2]],
+    );
+    assert.equal(x.length, 3);
   }
   ui.input("la-b", [[1], [3]]).good();
   assert.equal(ui.metrics.headline, "无解");
@@ -572,7 +655,44 @@ test("nullspace vectors are used as columns and every generated solution satisfi
     .input("la-b", [[2], [3]])
     .good();
   assert.match(ui.metrics.headline, /0 个自由参数/);
-  assert.deepEqual(ui.matrices[0].A, [[2], [3]]);
+  assert.deepEqual(ui.table.rows, [
+    [1, 2],
+    [2, 3],
+  ]);
+});
+
+test("solution-line lesson moves the solution while preserving each original equation", () => {
+  const ui = harness("nullspace");
+  ui.input("la-free", 1.5).good();
+  assert.deepEqual(ui.table.rows, [
+    [1, 0.5],
+    [2, 1.5],
+  ]);
+  assert.match(ui.html, /代回原方程/);
+  ui.input("la-solution-example", "homogeneous").good();
+  assert.deepEqual(ui.table.rows, [
+    [1, -1.5],
+    [2, 1.5],
+  ]);
+  ui.input("la-solution-example", "unique").good();
+  assert.deepEqual(ui.table.rows, [
+    [1, 1],
+    [2, 1],
+  ]);
+  assert.equal(ui.element("la-free").disabled, true);
+});
+
+test("Cramer replacement selection and inverse journey preserve the same solution", () => {
+  const ui = harness("inverse");
+  ui.input("la-cramer-col", 2).good();
+  assert.match(ui.html, /第 2 列对应 x2/);
+  near(ui.table.rows[1][2], 0.6);
+  ui.input("la-inverse-mode", "undo").good();
+  for (let stage = 0; stage < 3; stage++) {
+    ui.input("la-inverse-stage", stage).good();
+    assert.equal(ui.metrics.headline, ["给定 b", "A⁻¹b = x", "Ax = b"][stage]);
+    near(ui.table.rows[0][3], 0.2);
+  }
 });
 
 test("span membership uses original pivot columns and handles the zero space", () => {

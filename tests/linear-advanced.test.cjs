@@ -37,7 +37,8 @@ function harness(name) {
   let result,
     error = "",
     matrices = [],
-    drawing = [];
+    drawing = [],
+    frames = [];
   const field = (id, tagName, value, options = null) => {
     const listeners = {};
     const element = {
@@ -65,7 +66,10 @@ function harness(name) {
     label() {},
   };
   const board = {
-    frame: () => frame,
+    frame: (...args) => {
+      frames.push(plain(args));
+      return frame;
+    },
     text: (...args) => drawing.push({ kind: "text", args: plain(args) }),
     raw() {},
     finish() {},
@@ -77,6 +81,7 @@ function harness(name) {
     orange: "orange",
     teal: "teal",
     $: (selector) => {
+      if (selector === "#plot") return { clientWidth: 720 };
       const element = controls.get(selector.slice(1));
       assert.ok(element, `missing control ${selector}`);
       return element;
@@ -98,6 +103,7 @@ function harness(name) {
         result = null;
         matrices = [];
         drawing = [];
+        frames = [];
         try {
           draw();
         } catch (e) {
@@ -124,7 +130,10 @@ function harness(name) {
         rows: plain(rows),
       };
     },
-    laPlot: (draw) => draw(frame, board),
+    laPlot: (draw, extent) => {
+      frames.push(extent);
+      draw(frame, board);
+    },
     trigDrawing: () => board,
     esc: (value) => String(value),
     fmt: (value) =>
@@ -157,6 +166,9 @@ function harness(name) {
     },
     get drawing() {
       return drawing;
+    },
+    get frames() {
+      return frames;
     },
     get matrices() {
       return matrices;
@@ -212,13 +224,42 @@ test("orthogonalization supports one vector, zero vectors and small projection s
   ui.input("lao-a", [
     [1e-200, 1e-200],
     [0, 1e-200],
-  ]).good();
+  ])
+    .input("lao-t", 1)
+    .good();
   const moving = ui.drawing.find(
-    (item) => item.kind === "point" && String(item.args[4]).startsWith("v₂ −"),
+    (item) => item.kind === "point" && item.args[4] === "剩余 w",
   );
   near(moving.args[0] / 1e-200, 0);
   near(moving.args[1] / 1e-200, 1);
   matrixNear(ui.matrix("QᵀQ"), eye(2));
+});
+
+test("orthogonalization progress changes the displayed remainder, inner product and right-angle feedback", () => {
+  const ui = harness("laOrthogonal").good(),
+    fixedView = plain(ui.frames);
+  for (const [t, remainder, dot] of [
+    [0, [1, 2], 4],
+    [0.5, [0.2, 1.6], 2],
+    [1, [-0.6, 1.2], 0],
+  ]) {
+    ui.input("lao-t", t).good();
+    const current = ui.result.rows.find((row) => row[0] === "当前剩余 w"),
+      removed = ui.result.rows.find((row) => row[0] === "已去掉 t·p");
+    remainder.forEach((value, i) => near(current[i + 1], value));
+    near(current.at(-1), dot);
+    near(current[1] + removed[1], 1);
+    near(current[2] + removed[2], 2);
+    assert.deepEqual(ui.frames, fixedView);
+    assert.match(
+      ui.result.html,
+      /<details class="la-teach-details"><summary>查看最终正交基/,
+    );
+  }
+  assert.match(ui.result.html, /90°/);
+  ui.input("lao-example", "dependent").input("lao-t", 1).good();
+  assert.match(ui.result.html, /零向量无夹角/);
+  assert.match(ui.result.html, /没有带来新方向/);
 });
 
 test("Jordan matrices keep one eigendirection while scalar and complex branches are explicit", () => {
@@ -477,8 +518,31 @@ test("coordinates reconstruct the same vector under unequal-scale and nonorthogo
   }
 });
 
+test("rotating and stretching the basis changes coordinates while the vector and viewport stay fixed", () => {
+  const ui = harness("laBasis").good(),
+    view = plain(ui.frames),
+    originalC = ui.controls.get("lab-c").value;
+  const beta = () => ui.matrix("新基坐标 β").map((row) => row[0]);
+  matrixNear([beta()], [[1, 1]]);
+  ui.input("lab-stretch", 2).good();
+  matrixNear([beta()], [[0.5, 1]]);
+  ui.input("lab-angle", 90).good();
+  matrixNear([beta()], [[1.5, -2]]);
+  assert.equal(ui.controls.get("lab-c").value, originalC);
+  assert.deepEqual(ui.frames, view);
+  const fixed = ui.drawing.find(
+    (item) => item.kind === "point" && item.args[4] === "x",
+  );
+  near(fixed.args[0], 2);
+  near(fixed.args[1], 1);
+  matrixNear(multiply(ui.matrix("当前新基 C"), ui.matrix("新基坐标 β")), [
+    [2],
+    [1],
+  ]);
+});
+
 test("kernel and image bases use columns, preserve rank-nullity and represent zero-space bases as empty", () => {
-  const ui = harness("laLinearMap").good();
+  const ui = harness("laLinearMap").input("lam-example", "shear").good();
   assert.match(ui.result.html, /核的一组基<\/strong>为空集 ∅/);
   const A = [
     [1, 2, 0, 1, 0],
@@ -507,6 +571,34 @@ test("kernel and image bases use columns, preserve rank-nullity and represent ze
     .input("lam-x", [[1], [2]])
     .good();
   assert.match(ui.result.html, /像的一组基<\/strong>为空集 ∅/);
+});
+
+test("moving along the kernel changes input while output and both plotting frames remain fixed", () => {
+  const ui = harness("laLinearMap").good(),
+    view = plain(ui.frames);
+  const positions = () => ui.result.rows.map((row) => [row[2], row[3]]);
+  matrixNear(positions(), [
+    [1, 1],
+    [2, 0],
+  ]);
+  ui.input("lam-kernel", 2).good();
+  matrixNear(positions(), [
+    [1, 1],
+    [4, 0],
+  ]);
+  assert.deepEqual(ui.frames, view);
+  assert.match(ui.result.headline, /输出不变/);
+  ui.input("lam-scale", 2).good();
+  matrixNear(positions(), [
+    [2, 2],
+    [6, 0],
+  ]);
+  assert.deepEqual(ui.frames, view);
+  ui.input("lam-example", "shear").good();
+  assert.equal(ui.controls.get("lam-kernel").disabled, true);
+  assert.match(ui.result.headline, /核只有零向量/);
+  ui.input("lam-example", "projection").good();
+  assert.equal(ui.controls.get("lam-kernel").disabled, false);
 });
 
 test("polynomial basis coordinates and derivative matrices retain the same polynomial", () => {

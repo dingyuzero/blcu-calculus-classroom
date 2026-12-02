@@ -1,0 +1,65 @@
+.la-teach-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin: 10px 0 16px;
+}
+.la-teach-cards > div {
+  padding: 16px 18px;
+  background: #f4f1fa;
+  border-radius: 12px;
+  border-left: 3px solid #8970bb;
+  min-width: 0;
+}
+.la-teach-cards span {
+  display: block;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #615c71;
+}
+.la-teach-cards strong {
+  display: block;
+  margin-top: 6px;
+  color: #433363;
+  font-size: 23px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.la-teach-feedback {
+  width: 100%;
+  margin: 4px 0 16px;
+  font-size: 17px;
+  line-height: 1.8;
+  color: #3f4755;
+}
+.la-teach-details,
+.la-teach-settings {
+  width: 100%;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e0dce8;
+  border-radius: 10px;
+  background: #fff;
+}
+.la-teach-details > summary,
+.la-teach-settings > summary {
+  cursor: pointer;
+  color: #62507d;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.la-teach-details[open] > summary,
+.la-teach-settings[open] > summary {
+  margin-bottom: 16px;
+}
+.la-teach-details .la-matrix-card {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0 10px 12px 0;
+  max-width: 100%;
+}
+.la-teach-settings .field:last-child {
+  margin-bottom: 0;
+}

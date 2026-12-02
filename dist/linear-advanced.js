@@ -115,14 +115,16 @@ function laOrthogonal() {
       ["dependent", "两个相关向量"],
       ["space", "三维中的三个向量"],
     ]) +
+      range("lao-t", "去掉平行分量", 0, 0, 1, 0.02) +
+      '<details class="la-teach-settings"><summary>编辑向量组</summary>' +
       laMatrixInput("lao-a", "向量按列输入", presets.plane) +
-      range("lao-t", "去掉投影的进度", 1, 0, 1, 0.02),
-    "从内积读出长度和夹角，把一个向量在另一个方向上的分量去掉。",
+      "</details>",
+    "把进度从 0 拖到 1：青色向量逐渐失去沿紫色方向的分量，最后与紫色垂直。",
     "u₂ = v₂ − ⟨v₂,u₁⟩/⟨u₁,u₁⟩ · u₁；qᵢ = uᵢ / ‖uᵢ‖",
     [
-      "拖动进度，观察橙色向量减去沿紫色方向的投影。",
-      "查看正交化后的内积：不同列的内积为 0。",
-      "选择三维向量组，比较正交基与单位正交基。",
+      "从 0 开始拖动，观察已去掉的部分和剩余部分。",
+      "拖到 1，检查内积是否变成 0、夹角是否变成 90°。",
+      "选择两个相关向量，观察剩余向量怎样缩成零。",
     ],
   );
   laAdvPreset("lao-example", presets, (A) => laAdvSet("lao-a", A));
@@ -138,14 +140,51 @@ function laOrthogonal() {
       length = Math.hypot(...u),
       unit = length ? u.map((x) => x / length) : u.map(() => 0),
       proj = unit.map((x) => x * laAdvDot(v, unit)),
+      removed = proj.map((x) => t * x),
       moving = v.map((x, i) => x - t * proj[i]),
-      extent = laAdvExtent(u, v, moving);
+      remainingLength = Math.hypot(...moving),
+      currentDot = laAdvDot(u, v) * (1 - t),
+      angle =
+        length && remainingLength > 64 * Number.EPSILON * Math.hypot(...v)
+          ? (Math.acos(
+              Math.max(
+                -1,
+                Math.min(
+                  1,
+                  laAdvDot(
+                    unit,
+                    moving.map((x) => x / remainingLength),
+                  ),
+                ),
+              ),
+            ) *
+              180) /
+            Math.PI
+          : null,
+      extent = laAdvExtent(
+        u,
+        v,
+        proj,
+        v.map((x, i) => x - proj[i]),
+      );
     laPlot((f, d) => {
       laAdvArrow(f, u, purple, "v₁");
       if (hasSecond) {
-        laAdvArrow(f, v, orange, "v₂");
-        laAdvArrow(f, moving, teal, `v₂ − ${fmt(t, 2)}投影`);
-        f.line([proj[0], proj[1]], [v[0], v[1]], "#8b97a8", "5 4", 2);
+        if (t > 0) laAdvArrow(f, v, orange, "v₂");
+        laAdvArrow(f, moving, teal, t === 0 ? "v₂ = w" : "剩余 w");
+        f.line([0, 0], [proj[0], proj[1]], purple, "5 4", 2);
+        f.point(proj[0], proj[1], purple, true, "平行分量 p");
+        f.line([moving[0], moving[1]], [v[0], v[1]], orange, "4 4", 3);
+        if (
+          A.length === 2 &&
+          t === 1 &&
+          length &&
+          remainingLength > 1e-12 * Math.hypot(...v)
+        ) {
+          const a = unit.map((x) => x * extent * 0.07),
+            b = moving.map((x) => (x / remainingLength) * extent * 0.07);
+          f.path([a, a.map((x, i) => x + b[i]), b], teal, 2);
+        }
       }
       d.text(
         52,
@@ -153,7 +192,7 @@ function laOrthogonal() {
         !hasSecond
           ? "单个非零向量除以长度，即得到单位向量"
           : A.length === 2
-            ? "去掉平行分量，得到垂直分量"
+            ? `已去掉 ${Math.round(t * 100)}% 平行分量；橙虚线是已去掉的部分`
             : "图示前两个坐标投影；完整向量见下表",
         "#536179",
         16,
@@ -162,11 +201,30 @@ function laOrthogonal() {
     const gram = LA.multiply(LA.transpose(A), A),
       Q = gs.orthonormal.length ? LA.transpose(gs.orthonormal) : null;
     laResult(
-      `<p>${hasSecond ? "紫色 v₁，橙色 v₂，青色为当前去掉投影后的向量。" : "当前向量组只有一列，非零向量归一化后就是一组单位正交基。"}内积为零表示正交，‖v‖=√⟨v,v⟩。</p>${laHTMLMatrix(gram, "原向量的内积矩阵 AᵀA")}${laAdvBasis(gs.orthogonal, A.length, "正交向量组")}${Q ? laHTMLMatrix(Q, "单位正交向量组 Q") + laHTMLMatrix(LA.multiply(LA.transpose(Q), Q), "QᵀQ") : ""}<p>${gs.dependentIndices.length ? `第 ${gs.dependentIndices.map((i) => i + 1).join("、")} 列去掉已有方向后为零；保留 ${gs.orthogonal.length} 个独立方向。` : `得到 ${gs.orthogonal.length} 个两两正交的方向。`}</p>`,
-      `${gs.orthogonal.length} 个独立方向`,
-      "内积决定夹角；归一化令长度为 1。",
-      ["向量", ...A.map((_, i) => "坐标 " + (i + 1)), "长度"],
-      vectors.map((v, i) => ["v" + (i + 1), ...v, Math.hypot(...v)]),
+      `${hasSecond ? `<div class="la-teach-cards"><div><span>已去掉 t·p</span><strong>${laAdvVector(removed)}</strong></div><div><span>当前剩余 w = v₂ − t·p</span><strong>${laAdvVector(moving)}</strong></div><div><span>v₁ 与 w 的夹角</span><strong>${angle === null ? "零向量无夹角" : fmt(angle, 1) + "°"}</strong></div></div><p class="la-teach-feedback">${t < 1 ? "继续去掉平行分量，观察内积怎样靠近 0。" : remainingLength > 1e-12 * Math.hypot(...v) ? "平行分量已去完：内积为 0，两个非零向量正交。" : "平行分量已去完，剩余为零：第二个向量没有带来新方向。"}</p>` : "<p>只有一个向量时，将它除以自身长度即可得到单位向量。</p>"}<details class="la-teach-details"><summary>查看最终正交基与完整计算</summary>${laHTMLMatrix(gram, "原向量的内积矩阵 AᵀA")}${laAdvBasis(gs.orthogonal, A.length, "正交向量组")}${Q ? laHTMLMatrix(Q, "单位正交向量组 Q") + laHTMLMatrix(LA.multiply(LA.transpose(Q), Q), "QᵀQ") : ""}<p>${gs.dependentIndices.length ? `第 ${gs.dependentIndices.map((i) => i + 1).join("、")} 列去掉已有方向后为零；保留 ${gs.orthogonal.length} 个独立方向。` : `最终得到 ${gs.orthogonal.length} 个两两正交的方向。`}</p></details>`,
+      hasSecond
+        ? `当前内积 = ${fmt(currentDot, 5)}`
+        : `向量长度 = ${fmt(length)}`,
+      hasSecond
+        ? "这里计算的是 v₁ 与当前青色向量的内积。"
+        : "完整单位向量见下方计算。",
+      ["向量", ...A.map((_, i) => "坐标 " + (i + 1)), "长度", "与 v₁ 的内积"],
+      [
+        ...vectors.map((v, i) => [
+          "v" + (i + 1),
+          ...v,
+          Math.hypot(...v),
+          laAdvDot(u, v),
+        ]),
+        ["平行分量 p", ...proj, Math.hypot(...proj), laAdvDot(u, proj)],
+        [
+          "已去掉 t·p",
+          ...removed,
+          Math.hypot(...removed),
+          laAdvDot(u, removed),
+        ],
+        ["当前剩余 w", ...moving, remainingLength, currentDot],
+      ],
     );
   });
 }
@@ -704,29 +762,46 @@ function laBasis() {
       ["rotated", "标准基与旋转基"],
       ["both", "两组一般基"],
     ]) +
+      range("lab-angle", "转动橙色基（度）", 0, -180, 180, 5) +
+      range("lab-stretch", "第一条橙色基向量的长度倍数", 1, 0.25, 2, 0.05) +
+      '<details class="la-teach-settings"><summary>设置固定向量与起始基</summary>' +
       laMatrixInput("lab-b", "旧基 B（基向量按列）", presets.oblique.b) +
-      laMatrixInput("lab-c", "新基 C（基向量按列）", presets.oblique.c) +
+      laMatrixInput("lab-c", "起始新基 C₀（基向量按列）", presets.oblique.c) +
       range("lab-x", "向量 x 的水平坐标", 2, -3, 3, 0.1) +
-      range("lab-y", "向量 x 的竖直坐标", 1, -3, 3, 0.1),
-    "向量是固定的几何对象，坐标是它在一组基下的系数。",
+      range("lab-y", "向量 x 的竖直坐标", 1, -3, 3, 0.1) +
+      "</details>",
+    "保持青色向量 x 不动，转动或伸长橙色基。看两个坐标数怎样改变，仍然拼出同一个 x。",
     "x = Bα = Cβ；β = C⁻¹Bα",
     [
-      "移动向量 x，比较它在两组基下的坐标。",
-      "改变新基方向，看坐标如何变化。",
-      "沿折线把两个基向量的倍数相加，得到同一个 x。",
+      "拖动转角：青色向量不动，橙色基与坐标数一起改变。",
+      "把第一条基向量伸长一倍，看它所需的系数是否减半。",
+      "沿橙色折线相加，检查终点始终落在 x 上。",
     ],
   );
   laAdvPreset("lab-example", presets, (o) => {
     laAdvSet("lab-b", o.b);
     laAdvSet("lab-c", o.c);
+    $("#lab-angle").value = 0;
+    $("#lab-stretch").value = 1;
   });
   laBind(() => {
     const B = laRead("lab-b"),
-      C = laRead("lab-c");
+      C0 = laRead("lab-c");
     laAdvSquare(B, 2);
-    laAdvSquare(C, 2);
+    laAdvSquare(C0, 2);
+    const angle = (Number($("#lab-angle").value) * Math.PI) / 180,
+      stretch = Number($("#lab-stretch").value),
+      rotation = [
+        [Math.cos(angle), -Math.sin(angle)],
+        [Math.sin(angle), Math.cos(angle)],
+      ],
+      C = LA.multiply(LA.multiply(rotation, C0), [
+        [stretch, 0],
+        [0, 1],
+      ]);
     const Bi = LA.inverse(B),
-      Ci = LA.inverse(C);
+      Ci = LA.inverse(C),
+      C0i = LA.inverse(C0);
     if (!Bi || !Ci) throw Error("两组基都需要两个独立向量。");
     const x = [Number($("#lab-x").value), Number($("#lab-y").value)],
       alpha = laAdvApply(Bi, x),
@@ -734,27 +809,41 @@ function laBasis() {
       transition = LA.multiply(Ci, B),
       bc = laAdvColumns(B),
       cc = laAdvColumns(C),
+      initialColumns = laAdvColumns(C0),
       bpart = bc[0].map((v) => v * alpha[0]),
       cpart = cc[0].map((v) => v * beta[0]),
-      extent = laAdvExtent(x, ...bc, ...cc, bpart, cpart);
+      extent = Math.max(
+        4,
+        laAdvExtent(x, ...bc, bpart),
+        ...initialColumns.map(
+          (v, i) =>
+            1.35 *
+            Math.max(
+              Math.hypot(...v) * (i === 0 ? 2 : 1),
+              Math.hypot(...x) * Math.hypot(...v) * Math.hypot(...C0i[i]),
+            ),
+        ),
+      );
     laPlot((f, d) => {
       bc.forEach((v, i) => laAdvArrow(f, v, purple, "b" + (i + 1)));
       cc.forEach((v, i) => laAdvArrow(f, v, orange, "c" + (i + 1)));
       f.path([[0, 0], bpart, x], purple, 2, "5 4");
       f.path([[0, 0], cpart, x], orange, 2, "5 4");
-      laAdvArrow(f, x, teal, "x");
-      d.text(
-        52,
-        30,
-        "紫色旧基、橙色新基；两条分解路径到达同一个向量",
-        "#536179",
-        16,
+      f.label(cpart[0] / 2, cpart[1] / 2, `${fmt(beta[0], 2)}·c₁`, orange, 17);
+      f.label(
+        (cpart[0] + x[0]) / 2,
+        (cpart[1] + x[1]) / 2,
+        `${fmt(beta[1], 2)}·c₂`,
+        orange,
+        17,
       );
+      laAdvArrow(f, x, teal, "x");
+      d.text(52, 30, "青色 x 固定；橙色两段相加，终点仍是 x", "#536179", 16);
     }, extent);
     laResult(
-      `${laHTMLMatrix(laAdvColumn(alpha), "旧基坐标 α")}${laHTMLMatrix(laAdvColumn(beta), "新基坐标 β")}${laHTMLMatrix(transition, "坐标变换矩阵 C⁻¹B")}<p>基 B 的两个向量线性无关并张成平面，因此每个向量都有唯一坐标。更换基不改变向量，也不改变空间的维数 2。</p>`,
-      `${laAdvVector(alpha)} → ${laAdvVector(beta)}`,
-      "同一个 x，使用不同的基记录。",
+      `<div class="la-teach-cards"><div><span>固定向量 x</span><strong>${laAdvVector(x)}</strong></div><div><span>新基下的第一个系数 β₁</span><strong>${fmt(beta[0], 4)}</strong></div><div><span>新基下的第二个系数 β₂</span><strong>${fmt(beta[1], 4)}</strong></div></div><p class="la-teach-feedback">x = (${fmt(beta[0], 3)})c₁ + (${fmt(beta[1], 3)})c₂。沿图中橙色两段相加，得到同一个青色终点。</p><details class="la-teach-details"><summary>查看当前基与坐标计算</summary>${laHTMLMatrix(C, "当前新基 C")}${laHTMLMatrix(laAdvColumn(alpha), "旧基坐标 α")}${laHTMLMatrix(laAdvColumn(beta), "新基坐标 β")}${laHTMLMatrix(transition, "坐标变换矩阵 C⁻¹B")}</details>`,
+      `新坐标 ${laAdvVector(beta)}`,
+      `基转动 ${fmt(Number($("#lab-angle").value))}°，x 的位置保持不变。`,
       ["表示", "横坐标", "纵坐标"],
       [
         ["x", ...x],
@@ -799,92 +888,136 @@ function laLinearMap() {
   };
   laSetup(
     select("lam-example", "线性变换例子", [
-      ["shear", "平面剪切"],
       ["projection", "投影到横轴"],
+      ["shear", "平面剪切"],
       ["threeToTwo", "三维到二维"],
       ["twoToThree", "二维到三维"],
     ]) +
-      laMatrixInput("lam-a", "变换矩阵 A", presets.shear.a) +
-      laMatrixInput("lam-x", "输入向量 x（按列）", presets.shear.x) +
-      range("lam-scale", "向量倍数 c", 1, -2, 2, 0.1),
-    "矩阵的各列记录基向量的像。核描述消失的方向，像描述能到达的方向。",
-    "T(x)=Ax；T(cx)=cT(x)；dim ker(T)+dim im(T)=dim V",
+      range("lam-kernel", "沿核方向移动 t", 0, -3, 3, 0.1) +
+      range("lam-scale", "起点向量的倍数 c", 1, -2, 2, 0.1) +
+      '<details class="la-teach-settings"><summary>编辑变换矩阵与起点向量</summary>' +
+      laMatrixInput("lam-a", "变换矩阵 A", presets.projection.a) +
+      laMatrixInput("lam-x", "起点向量 x₀（按列）", presets.projection.x) +
+      "</details>",
+    "先沿核方向移动：输入在变，输出留在原地。再改变起点的倍数，比较输入和输出怎样一起缩放。",
+    "x(t)=c·x₀+t·v；Av=0 ⇒ Ax(t)=c·Ax₀",
     [
-      "拖动倍数 c，比较输入与输出怎样同步缩放。",
-      "切换投影例子，观察哪些方向被压到零。",
-      "查看矩阵的列空间、核与维数关系。",
+      "在投影例子中拖动 t：输入上下移动，输出为什么不动？",
+      "改变 c：这次输入和输出都会改变。",
+      "切换剪切例子，比较它是否有能让输出不变的移动方向。",
     ],
   );
   laAdvPreset("lam-example", presets, (o) => {
     laAdvSet("lam-a", o.a);
     laAdvSet("lam-x", o.x);
+    $("#lam-kernel").value = 0;
+    $("#lam-scale").value = 1;
   });
   laBind(() => {
     const A = laRead("lam-a"),
       column = laRead("lam-x");
     if (column[0].length !== 1 || column.length !== A[0].length)
       throw Error(`输入向量请填 ${A[0].length} 行 1 列。`);
-    const x = column.map((r) => r[0]),
-      c = Number($("#lam-scale").value),
-      cx = x.map((v) => c * v),
-      y = laAdvApply(A, x),
-      cy = laAdvApply(A, cx),
-      reduced = LA.rref(A),
+    const reduced = LA.rref(A),
       kernel = LA.nullspace(A),
       image = reduced.pivots.map((j) => A.map((row) => row[j])),
-      extent = laAdvExtent(cx, cy, ...kernel, ...image),
-      d = trigDrawing(720, 400),
+      directionLength = kernel.length ? Math.hypot(...kernel[0]) : 0,
+      direction = kernel.length
+        ? kernel[0].map((v) => v / directionLength)
+        : Array(A[0].length).fill(0);
+    $("#lam-kernel").disabled = !kernel.length;
+    if (!kernel.length) $("#lam-kernel").value = 0;
+    const x = column.map((r) => r[0]),
+      c = Number($("#lam-scale").value),
+      t = Number($("#lam-kernel").value),
+      cx = x.map((v) => c * v),
+      current = cx.map((v, i) => v + t * direction[i]),
+      y = laAdvApply(A, x),
+      cy = laAdvApply(A, cx),
+      output = laAdvApply(A, current),
+      change = Math.hypot(...output.map((v, i) => v - cy[i])),
+      extent = Math.max(
+        3,
+        ...x.map(
+          (v, i) => 1.2 * (2 * Math.abs(v) + 3 * Math.abs(direction[i])),
+        ),
+        ...y.map((v) => 2.4 * Math.abs(v)),
+      ),
+      stack = $("#plot").clientWidth < 520,
+      d = trigDrawing(stack ? 400 : 720, stack ? 805 : 400),
       left = d.frame(
+        stack ? 40 : 55,
         55,
-        55,
-        270,
-        270,
+        stack ? 320 : 270,
+        stack ? 320 : 270,
         -extent,
         extent,
         -extent,
         extent,
-        `输入空间 ℝ${A[0].length}`,
+        `输入 x(t) · ${A[0].length} 个分量`,
       ),
       right = d.frame(
-        410,
-        55,
-        270,
-        270,
+        stack ? 40 : 410,
+        stack ? 435 : 55,
+        stack ? 320 : 270,
+        stack ? 320 : 270,
         -extent,
         extent,
         -extent,
         extent,
-        `输出空间 ℝ${A.length}`,
+        `输出 Ax(t) · ${A.length} 个分量`,
       );
-    kernel.forEach((v, i) => laAdvArrow(left, v, teal, "核方向" + (i + 1)));
-    image.forEach((v, i) => laAdvArrow(right, v, teal, "像方向" + (i + 1)));
-    laAdvArrow(left, cx, purple, "cx");
-    laAdvArrow(right, cy, orange, "A(cx)");
+    if (kernel.length) {
+      left.line(
+        [cx[0] - 3 * direction[0], (cx[1] || 0) - 3 * (direction[1] || 0)],
+        [cx[0] + 3 * direction[0], (cx[1] || 0) + 3 * (direction[1] || 0)],
+        teal,
+        "5 4",
+        2,
+      );
+      laAdvArrow(left, direction, teal, "核方向 v");
+      if (t !== 0) left.point(cx[0], cx[1] || 0, "#8792a3", true, "起点");
+    }
+    laAdvArrow(left, current, purple, "当前输入");
+    laAdvArrow(
+      right,
+      output,
+      orange,
+      "当前输出",
+    );
     d.text(
       55,
-      375,
+      stack ? 790 : 375,
       A.length > 2 || A[0].length > 2
-        ? "图显示前两个坐标投影；完整坐标与基在下方。"
-        : "核在左图，像在右图。矩阵的列就是标准基向量的像。",
+        ? "图示前两个坐标；完整输入输出见下方。"
+        : kernel.length
+          ? "沿青色虚线移动输入，橙色输出留在同一点。"
+          : "核只有零向量：没有非零的移动方向能保持输出不变。",
       "#536179",
       16,
     );
     d.finish();
-    const unit = Array.from({ length: x.length }, (_, i) => (i === 0 ? 1 : 0)),
-      sum = x.map((v, i) => v + unit[i]),
-      addLeft = laAdvApply(A, sum),
-      addRight = laAdvApply(A, x).map((v, i) => v + laAdvApply(A, unit)[i]);
     laResult(
-      `${laHTMLMatrix(laAdvColumn(cy), "输出 A(cx)")}${laAdvBasis(kernel, A[0].length, "核的一组基")}${laAdvBasis(image, A.length, "像的一组基")}<p>核的维数 ${kernel.length} + 像的维数 ${reduced.rank} = 定义域维数 ${A[0].length}。</p><p>加法性示例（e₁ 为第一标准基向量）：A(x+e₁)=${laAdvVector(addLeft)}；Ax+Ae₁=${laAdvVector(addRight)}。</p>`,
-      `秩 ${reduced.rank}，核维数 ${kernel.length}`,
-      "输入维数由列数决定，输出维数由行数决定。",
-      ["分量", "cx", "A(cx)", "cAx"],
-      Array.from({ length: Math.max(cx.length, cy.length) }, (_, i) => [
-        i + 1,
-        cx[i] ?? "",
-        cy[i] ?? "",
-        y[i] === undefined ? "" : c * y[i],
-      ]),
+      `<div class="la-teach-cards"><div><span>当前输入 x(t)</span><strong>${laAdvVector(current)}</strong></div><div><span>当前输出 Ax(t)</span><strong>${laAdvVector(output)}</strong></div></div><p class="la-teach-feedback">${kernel.length ? `移动量为 ${fmt(t)}·v，其中 v=${laAdvVector(direction)}。因为 Av=0，这一方向的移动不会传到输出。` : "这个变换的核只有零向量。改变起点倍数 c，观察输入怎样传到输出。"}</p><details class="la-teach-details"><summary>查看核、像与完整计算</summary>${laHTMLMatrix(laAdvColumn(output), "输出 A(x(t))")}${laAdvBasis(kernel, A[0].length, "核的一组基")}${laAdvBasis(image, A.length, "像的一组基")}<p>核的维数 ${kernel.length} + 像的维数 ${reduced.rank} = 定义域维数 ${A[0].length}。</p></details>`,
+      kernel.length ? "沿核移动，输出不变" : "核只有零向量",
+      `相对起点的输出变化：${change <= 64 * Number.EPSILON * Math.max(1, ...cy.map(Math.abs)) ? "0" : fmt(change)}；输出 ${laAdvVector(output)}`,
+      [
+        "分量",
+        "起点 cx₀",
+        "当前输入 x(t)",
+        "当前输出 Ax(t)",
+        "起点输出 A(cx₀)",
+      ],
+      Array.from(
+        { length: Math.max(current.length, output.length) },
+        (_, i) => [
+          i + 1,
+          cx[i] ?? "",
+          current[i] ?? "",
+          output[i] ?? "",
+          cy[i] ?? "",
+        ],
+      ),
     );
   });
 }

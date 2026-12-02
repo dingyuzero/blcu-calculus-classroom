@@ -1,0 +1,166 @@
+/* Keep the manipulation and its consequence together. */
+.page-head .eyebrow {
+  display: none;
+}
+.linear-active .page-head p {
+  max-width: 60ch;
+}
+.linear-active #view-reset,
+.linear-active .plot-heading h2 {
+  display: none;
+}
+.linear-active .plot-heading {
+  justify-content: flex-end;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.linear-active #plot-caption:empty,
+.linear-active #formula-note:empty {
+  display: none;
+}
+.linear-active .data-panel[hidden],
+.linear-active [hidden] {
+  display: none !important;
+}
+.la-disclosure {
+  width: 100%;
+  border: 1px solid #ded8ea;
+  border-radius: 10px;
+  background: #fff;
+  padding: 14px 18px;
+}
+.la-disclosure summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: #634895;
+}
+.la-disclosure[open] > summary {
+  margin-bottom: 18px;
+}
+.la-disclosure-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px;
+}
+.la-live-explanation {
+  flex-basis: 100%;
+  font-size: 17px;
+  line-height: 1.8;
+  margin: 0;
+}
+.la-substitution {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 16px 20px;
+  background: #eef7f4;
+  color: #22675a;
+  border-radius: 10px;
+  font:
+    16px/1.8 Consolas,
+    "Microsoft YaHei",
+    sans-serif;
+}
+.la-mode-note {
+  color: #5d6573;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 4px 0 16px;
+}
+.la-compact-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  width: 100%;
+}
+.la-results > .la-parameter-formula {
+  width: 100%;
+  font-size: 17px;
+}
+@media (max-width: 600px) {
+  .linear-active .page-head p {
+    font-size: 15px;
+  }
+  .la-live-explanation {
+    font-size: 16px;
+  }
+  .la-substitution {
+    padding: 12px;
+    font-size: 15px;
+  }
+}
+
+.page-head {
+  align-items: flex-start;
+}
+.page-head .experiment-tools {
+  margin: 4px 0 0;
+  flex: 0 0 auto;
+  max-width: 320px;
+}
+.linear-active .la-chapters {
+  gap: 4px;
+  padding: 5px;
+}
+.linear-active .la-chapters a {
+  padding: 8px 12px;
+}
+.linear-active .la-tabs {
+  margin-bottom: 18px;
+}
+.linear-active .plot-panel > .la-results {
+  border: 0;
+  border-top: 1px solid #eee9f4;
+  border-radius: 0;
+  margin: 0;
+  padding: 18px 20px;
+  gap: 16px;
+}
+@media (max-width: 700px) {
+  .page-head {
+    flex-direction: column;
+  }
+  .page-head .experiment-tools {
+    max-width: 100%;
+    margin-top: 0;
+  }
+  .linear-active .la-chapters a {
+    padding: 8px;
+  }
+}
+
+.la-chapter-menu {
+  margin: 0 0 12px;
+  border: 1px solid #e1dbea;
+  border-radius: 10px;
+  background: #eeebf5;
+}
+.la-chapter-menu > summary {
+  cursor: pointer;
+  padding: 11px 16px;
+  color: #634895;
+  font-weight: 600;
+}
+.la-chapter-menu > summary span {
+  float: right;
+  font-size: 13px;
+  font-weight: 400;
+}
+.la-chapter-menu .la-chapters {
+  margin-bottom: 0;
+}
+.linear-active .control-panel > .la-teach-settings {
+  margin-bottom: 22px;
+}
+@media (max-width: 900px) {
+  .permutation-active .plot-panel {
+    order: 0;
+  }
+  .permutation-active .control-panel {
+    order: 1;
+  }
+}

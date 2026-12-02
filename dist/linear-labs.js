@@ -46,7 +46,10 @@ function installLinear() {
   chapterModules.linear = laModules;
 }
 function laMatrixInput(id, label, A) {
-  return `<label class="field la-input"><span class="field-top">${esc(label)}</span><textarea id="${id}" aria-label="${esc(label)}" rows="${Math.max(2, A.length)}" spellcheck="false">${A.map((r) => r.join(" ")).join("\n")}</textarea><small>换行分行，空格分列；可输入 1/2，或粘贴表格。</small></label>`;
+  const column = A[0].length === 1,
+    fixed = !column && ["transform", "vectors", "eigen", "completing", "basis"].includes(currentModule) ? 2 : 0,
+    square = !column && ["main", "permutations", "cofactors", "inverse", "similarity", "quadratic"].includes(currentModule);
+  return LAMatrixEditor.html(id, label, A, { column, fixed, square });
 }
 function laRead(id) {
   return LA.parse($("#" + id).value);
@@ -109,8 +112,11 @@ function laSetup(fields, intro, formula, steps) {
   $("#export").textContent = "导出 SVG";
   setMath(formula, intro);
 }
-function laHTMLMatrix(A, label = "") {
-  return `<div class="la-matrix-card"><strong>${esc(label)}</strong><div class="la-matrix-scroll"><table class="la-matrix"><tbody>${A.map((r) => `<tr>${r.map((v) => `<td>${esc(typeof v === "number" ? fmt(v, 6) : v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+function laHTMLMatrix(A, label = "", highlight = {}) {
+  return `<div class="la-matrix-card"><strong>${esc(label)}</strong><div class="la-matrix-scroll"><table class="la-matrix"><tbody>${A.map((r, i) => `<tr>${r.map((v, j) => {
+    const classes = [highlight.row === i ? "la-row-focus" : "", highlight.column === j ? "la-column-focus" : "", highlight.cell?.[0] === i && highlight.cell?.[1] === j ? "la-cell-focus" : ""].filter(Boolean).join(" ");
+    return `<td class="${classes}"${highlight.selectable ? ` data-product-cell="${i},${j}" tabindex="0" role="button" aria-label="查看结果第${i + 1}行第${j + 1}列的计算"` : ""}>${esc(typeof v === "number" ? fmt(v, 6) : v)}</td>`;
+  }).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
 function laResult(html, headline, detail, headers = [], rows = []) {
   $("#la-result").innerHTML = html;
@@ -122,9 +128,23 @@ function laResult(html, headline, detail, headers = [], rows = []) {
   );
 }
 function laBind(draw) {
+  LAMatrixEditor.mount($(".control-panel"));
+  if ($("#la-order")) for (const label of $$('.la-editor[data-matrix="la-a"] .la-editor-dimensions label')) label.hidden = true;
   let initializing = true;
-  const update = () => {
+  const update = (event) => {
     try {
+      if (event?.target?.id === "la-a") {
+        const order = $("#la-order"), count = LAMatrixEditor.tokens($("#la-a").value).length;
+        if (order && count >= 2 && count <= 5) order.value = count;
+        const target = ["inverse", "systems", "nullspace"].includes(currentModule) ? $("#la-b") : currentModule === "space" ? $("#la-v") : null;
+        if (target) {
+          const count = LAMatrixEditor.tokens($("#la-a").value).length,
+            previous = LAMatrixEditor.tokens(target.value);
+          if (count >= 1 && count <= 5 && count !== previous.length)
+            target.value = Array.from({ length: count }, (_, i) => previous[i]?.[0] || "0").join("\n");
+        }
+      }
+      LAMatrixEditor.sync($(".control-panel"));
       $("#error").textContent = "";
       draw();
       for (const e of $$('.control-panel input[type="range"]'))
@@ -139,7 +159,7 @@ function laBind(draw) {
     }
   };
   for (const e of $$(
-    ".control-panel input,.control-panel select,.control-panel textarea",
+    ".control-panel input[id],.control-panel select[id],.control-panel textarea[id]",
   ))
     e.addEventListener(e.tagName === "SELECT" ? "change" : "input", update);
   $("#view-reset").onclick = update;
@@ -368,6 +388,7 @@ function laCofactors() {
   });
 }
 function laMatrix() {
+  let selectedCell = [0, 0];
   laSetup(
     laMatrixInput("la-a", "矩阵 A", [
       [1, 2],
@@ -395,7 +416,7 @@ function laMatrix() {
       "切换加减、转置、数乘和平方。",
     ],
   );
-  laBind(() => {
+  const update = laBind(() => {
     const A = laRead("la-a"),
       B = laRead("la-b"),
       op = $("#la-operation").value;
@@ -407,15 +428,34 @@ function laMatrix() {
     if (op === "transpose") R = LA.transpose(A);
     if (op === "scale") R = LA.scale(A, num("la-k"));
     if (op === "power") R = LA.multiply(A, A);
+    const product = ["multiply", "reverse", "power"].includes(op);
+    selectedCell = [Math.min(selectedCell[0], R.length - 1), Math.min(selectedCell[1], R[0].length - 1)];
+    const [i, j] = selectedCell,
+      left = op === "reverse" ? B : A,
+      right = op === "reverse" ? A : op === "power" ? A : B;
+    const explanation = product ? `<div class="la-product-explanation"><strong>第 ${i + 1} 行 × 第 ${j + 1} 列</strong><p>${left[i].map((v, k) => `(${fmt(v)}) × (${fmt(right[k][j])})`).join(" + ")} = ${fmt(R[i][j], 6)}</p><small>点击结果中的其他元素，查看对应的行和列。</small></div>` : "";
     laMatrices([{ A: R, label: "运算结果" }]);
     laResult(
-      laHTMLMatrix(A, "A") + laHTMLMatrix(B, "B") + laHTMLMatrix(R, "结果"),
+      (product
+        ? laHTMLMatrix(left, op === "reverse" ? "B：取这一行" : "A：取这一行", { row: i }) + laHTMLMatrix(right, op === "reverse" || op === "power" ? "A：取这一列" : "B：取这一列", { column: j })
+        : laHTMLMatrix(A, "A") + laHTMLMatrix(B, "B")) +
+        laHTMLMatrix(R, "结果", product ? { cell: selectedCell, selectable: true } : {}) + explanation,
       `${R.length} × ${R[0].length} 矩阵`,
       "紫色表示正数，橙色表示负数；颜色深浅表示绝对值。",
       R[0].map((_, j) => "第" + (j + 1) + "列"),
       R,
     );
   });
+  const choose = (event) => {
+    const cell = event.target.closest("[data-product-cell]");
+    if (!cell || (event.type === "keydown" && !["Enter", " "].includes(event.key))) return;
+    event.preventDefault();
+    selectedCell = cell.dataset.productCell.split(",").map(Number);
+    update();
+    $("#la-result").querySelector(`[data-product-cell="${selectedCell.join(",")}"]`)?.focus({ preventScroll: true });
+  };
+  $("#la-result").addEventListener("click", choose);
+  $("#la-result").addEventListener("keydown", choose);
 }
 function laTransform() {
   laSetup(
@@ -641,16 +681,17 @@ function laElimination() {
       [1, 2, 1],
       [2, 4, 3],
       [1, 1, 0],
-    ]) + range("la-step", "行变换步骤", 0, 0, 1, 1),
+    ]) + range("la-step", "行变换步骤", 0, 0, 1, 1) +
+      '<div class="la-step-controls" aria-label="消元步骤"><button type="button" data-step="first" aria-label="回到初始矩阵">起点</button><button type="button" data-step="previous">上一步</button><button type="button" data-step="next">下一步</button><button type="button" data-step="last" aria-label="查看最后一步">终点</button></div>',
     "初等行变换保持矩阵的秩；主元数与最高阶非零子式的阶数相同。",
     "初等行变换 ⇔ 左乘初等矩阵 E；rank(A)=最高阶非零子式的阶数",
     [
       "输入至多 5 行、5 列的矩阵。",
-      "移动滑块，查看 E × 上一步 = 当前矩阵。",
+      "点击下一步或移动滑块，查看 E × 上一步 = 当前矩阵。",
       "比较主元数与下面选出的非零子式的阶数。",
     ],
   );
-  laBind(() => {
+  const update = laBind(() => {
     const A = laRead("la-a"),
       r = LA.rref(A),
       e = $("#la-step");
@@ -661,6 +702,7 @@ function laElimination() {
     const index = +e.value,
       step = r.steps[index],
       minor = laRankMinor(A, r.rank);
+    for (const button of $$("[data-step]")) button.disabled = ["first", "previous"].includes(button.dataset.step) ? index === 0 : index === r.steps.length - 1;
     laMatrices([{ A: step.matrix, label: step.label }]);
     const operation =
       index > 0
@@ -676,12 +718,24 @@ function laElimination() {
       operation +
         laHTMLMatrix(r.matrix, "最终行最简形") +
         evidence +
-        `<ol>${r.steps.map((s) => `<li>${esc(s.label)}</li>`).join("")}</ol>`,
+        `<ol class="la-operation-list" aria-label="全部消元步骤">${r.steps.map((s, i) => `<li><button type="button" data-jump-step="${i}"${i === index ? ' aria-current="step"' : ""}>${i + 1}. ${esc(s.label)}</button></li>`).join("")}</ol>`,
       `rank(A)=${r.rank}`,
       `第 ${index + 1}/${r.steps.length} 幅：${step.label}`,
       step.matrix[0].map((_, j) => "第" + (j + 1) + "列"),
       step.matrix,
     );
+  });
+  for (const button of $$("[data-step]")) button.addEventListener("click", () => {
+    const slider = $("#la-step"), action = button.dataset.step;
+    slider.value = action === "first" ? 0 : action === "last" ? slider.max : +slider.value + (action === "next" ? 1 : -1);
+    update();
+  });
+  $("#la-result").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-jump-step]");
+    if (!button) return;
+    $("#la-step").value = button.dataset.jumpStep;
+    update();
+    $("#la-result").querySelector(`[data-jump-step="${button.dataset.jumpStep}"]`)?.focus({ preventScroll: true });
   });
 }
 function laSystems() {
@@ -830,6 +884,9 @@ function laVectors() {
     );
   });
 }
+function laComposeSolution(particular, basis, parameters) {
+  return particular.map((value, i) => basis.reduce((sum, vector, j) => sum + parameters[j] * vector[i], value));
+}
 function laNullspace() {
   laSetup(
     laMatrixInput("la-a", "系数矩阵 A", [
@@ -837,13 +894,13 @@ function laNullspace() {
       [2, 4, -2],
     ]) +
       laMatrixInput("la-b", "右端列向量 b", [[1], [2]]) +
-      range("la-free", "第一个自由参数 t", 1, -3, 3, 0.1),
+      `<div class="la-free-parameters">${Array.from({ length: 5 }, (_, i) => range(i === 0 ? "la-free" : `la-free-${i + 1}`, `自由参数 t${["₁", "₂", "₃", "₄", "₅"][i]}`, i === 0 ? 1 : 0, -3, 3, 0.1)).join("")}</div>`,
     "齐次解空间的基叫基础解系。非齐次方程的所有解是一个特解加上齐次通解。",
     "x = xₚ + t₁v₁ + … + tₖvₖ",
     [
       "编辑系数矩阵和右端列向量。",
       "查看特解与基础解系。",
-      "调整 t，核对新解仍满足 Ax=b；其余参数设为 0。",
+      "分别调整每个自由参数，核对新解仍满足 Ax=b。",
     ],
   );
   laBind(() => {
@@ -855,6 +912,9 @@ function laNullspace() {
       A,
       b.map((r) => r[0]),
     );
+    const parameterInputs = $$(".la-free-parameters input"),
+      count = s.kind === "none" ? 0 : s.basis.length;
+    parameterInputs.forEach((input, i) => { input.closest(".field").hidden = i >= count; input.disabled = i >= count; });
     if (s.kind === "none") {
       laMatrices([{ A: s.rref, label: "不相容的增广矩阵" }]);
       laResult(
@@ -864,9 +924,8 @@ function laNullspace() {
       );
       return;
     }
-    const x = s.particular.map(
-        (v, i) => v + num("la-free") * (s.basis[0]?.[i] || 0),
-      ),
+    const parameters = parameterInputs.slice(0, count).map((input) => +input.value),
+      x = laComposeSolution(s.particular, s.basis, parameters),
       ax = LA.multiply(
         A,
         x.map((v) => [v]),
@@ -880,6 +939,7 @@ function laNullspace() {
         s.particular.map((v) => [v]),
         "特解 xₚ",
       ) +
+        `<p class="la-parameter-formula">x = xₚ${parameters.map((value, i) => ` + (${fmt(value)})v${["₁", "₂", "₃", "₄", "₅"][i]}`).join("")}</p>` +
         s.basis
           .map((v, i) =>
             laHTMLMatrix(

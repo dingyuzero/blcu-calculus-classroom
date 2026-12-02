@@ -263,12 +263,25 @@
       pad = Math.max(span * 0.15, Math.abs(hi) * 0.03, 0.25);
     return [hi + pad, lo - pad];
   }
+  function rangeSamples(f, lo, hi, n = 400) {
+    const values = [],
+      fraction = 0.3819660112501051,
+      step = (hi - lo) / n;
+    for (let i = 0; i < n; i++) {
+      values.push(f(lo + i * step));
+      // Vary the interior location between cells so a periodic function cannot
+      // keep landing at the same phase throughout the range estimate.
+      values.push(f(lo + (i + (((i + 1) * fraction) % 1)) * step));
+    }
+    values.push(f(hi));
+    return values;
+  }
   function sample(f, lo, hi, ySpan = 10, n = 600) {
     const xs = [],
       ys = [];
     let evaluations = 0,
       truncated = false;
-    const budget = 14000,
+    const budget = Math.max(14000, 3 * n + 1),
       tolerance = Math.max(Math.abs(ySpan) * 0.0015, 1e-10);
     const evaluate = (x) => {
       evaluations++;
@@ -285,44 +298,116 @@
     const gap = () => {
       if (!Number.isNaN(ys[ys.length - 1])) put(NaN, NaN);
     };
-    function segment(a, fa, b, fb, depth) {
+    function inspect(a, fa, b, fb, depth) {
       const mid = (a + b) / 2,
         fm = evaluate(mid),
+        fraction = 0.3819660112501051,
+        probe = evaluate(a + (b - a) * fraction),
         valid =
-          Number.isFinite(fa) && Number.isFinite(fb) && Number.isFinite(fm);
-      const err = valid ? Math.abs(fm - (fa + fb) / 2) : Infinity;
-      if (valid && err < tolerance) {
-        put(b, fb);
-        return;
-      }
-      if (
-        !Number.isFinite(fa) &&
-        !Number.isFinite(fm) &&
-        !Number.isFinite(fb)
-      ) {
-        gap();
-        put(b, fb);
-        return;
-      }
-      if (depth === 0 || evaluations >= budget) {
-        if (evaluations >= budget) truncated = true;
-        if (!valid || err > tolerance * 4) gap();
-        put(b, fb);
-        return;
-      }
-      segment(a, fa, mid, fm, depth - 1);
-      segment(mid, fm, b, fb, depth - 1);
+          Number.isFinite(fa) &&
+          Number.isFinite(fb) &&
+          Number.isFinite(fm) &&
+          Number.isFinite(probe);
+      // An off-centre probe detects a full oscillation hidden by equal endpoints
+      // and a zero midpoint, e.g. sin(120*pi*x) on the default classroom grid.
+      const err = valid
+        ? Math.max(
+            Math.abs(fm - (fa + fb) / 2),
+            Math.abs(probe - ((1 - fraction) * fa + fraction * fb)),
+          )
+        : Infinity;
+      const empty = [fa, fm, fb, probe].every((v) => !Number.isFinite(v));
+      return {
+        a,
+        fa,
+        b,
+        fb,
+        mid,
+        fm,
+        probe,
+        depth,
+        valid,
+        err,
+        refine: !empty && depth > 0 && !(valid && err < tolerance),
+        broken: empty || (depth === 0 && (!valid || err > tolerance * 4)),
+        children: null,
+      };
     }
+    const roots = [];
     let a = lo,
       fa = evaluate(a);
-    put(a, fa);
     for (let i = 1; i <= n; i++) {
       const b = lo + ((hi - lo) * i) / n,
         fb = evaluate(b);
-      segment(a, fa, b, fb, 9);
+      roots.push(inspect(a, fa, b, fb, 9));
       a = b;
       fa = fb;
     }
+    // The initial pass covers the whole interval. Spend the remaining budget
+    // on the largest interpolation errors, so poles can still refine deeply.
+    const pending = [];
+    function enqueue(node) {
+      if (!node.refine) return;
+      let index = pending.length;
+      pending.push(node);
+      while (index > 0) {
+        const parent = Math.floor((index - 1) / 2);
+        if (pending[parent].err >= node.err) break;
+        pending[index] = pending[parent];
+        index = parent;
+      }
+      pending[index] = node;
+    }
+    function dequeue() {
+      const first = pending[0],
+        last = pending.pop();
+      if (pending.length) {
+        let index = 0;
+        while (2 * index + 1 < pending.length) {
+          let child = 2 * index + 1;
+          if (
+            child + 1 < pending.length &&
+            pending[child + 1].err > pending[child].err
+          )
+            child++;
+          if (last.err >= pending[child].err) break;
+          pending[index] = pending[child];
+          index = child;
+        }
+        pending[index] = last;
+      }
+      return first;
+    }
+    roots.forEach(enqueue);
+    while (pending.length && evaluations + 4 <= budget) {
+      const node = dequeue();
+      node.children = [
+        inspect(node.a, node.fa, node.mid, node.fm, node.depth - 1),
+        inspect(node.mid, node.fm, node.b, node.fb, node.depth - 1),
+      ];
+      node.children.forEach(enqueue);
+    }
+    truncated = pending.length > 0;
+    const unresolved = new Set(pending);
+    function emit(node) {
+      if (node.children) {
+        node.children.forEach(emit);
+        return;
+      }
+      const limited = unresolved.has(node),
+        broken =
+          node.broken ||
+          (limited && (!node.valid || node.err > 2 * Math.abs(ySpan)));
+      if (broken) gap();
+      else if (limited) {
+        // Retain actual interior values when accepting a coarser oscillation.
+        put(node.a + (node.b - node.a) * 0.3819660112501051, node.probe);
+        put(node.mid, node.fm);
+      }
+      put(node.b, node.fb);
+    }
+    put(lo, roots[0].fa);
+    roots.forEach(emit);
     const result = [xs, ys];
     result.truncated = truncated;
     result.evaluations = evaluations;
@@ -343,6 +428,7 @@
     adaptiveIntegral,
     convergence,
     autoBounds,
+    rangeSamples,
     sample,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = API;

@@ -111,6 +111,90 @@ test("off-grid narrow poles are broken and smooth straight lines remain connecte
   }
   assert.ok(C.sample((x) => 100000 * x, -5, 5, 10)[1].every(Number.isFinite));
 });
+
+test("whole-period oscillations do not alias to a flat zero curve", () => {
+  for (const [f, lo, hi] of [
+    [(x) => Math.sin(120 * Math.PI * x), -5, 5],
+    [(x) => Math.sin(600 * x), 0, 2 * Math.PI],
+  ]) {
+    const sampled = C.sample(f, lo, hi, 10),
+      finite = sampled[1].filter(Number.isFinite);
+    assert.ok(Math.max(...finite) > 0.95);
+    assert.ok(Math.min(...finite) < -0.95);
+    assert.ok(
+      sampled.truncated,
+      "Unresolved oscillations report the sample limit",
+    );
+    assert.ok(sampled.evaluations < 18000, "High frequency work stays bounded");
+  }
+  const smooth = C.sample(Math.sin, -5, 5, 10);
+  assert.equal(smooth.truncated, false);
+  assert.ok(smooth[1].every(Number.isFinite));
+});
+
+test("budget-limited oscillations retain drawable segments across the full interval", () => {
+  const sampled = C.sample((x) => Math.sin(120 * Math.PI * x), -5, 5, 2.6),
+    [xs, ys] = sampled,
+    bins = Array.from({ length: 10 }, () => ({
+      segments: 0,
+      min: Infinity,
+      max: -Infinity,
+    }));
+  for (let i = 1; i < xs.length; i++) {
+    if (!Number.isFinite(ys[i]) || !Number.isFinite(ys[i - 1])) continue;
+    const bin =
+      bins[Math.min(9, Math.max(0, Math.floor((xs[i] + xs[i - 1]) / 2 + 5)))];
+    bin.segments++;
+    bin.min = Math.min(bin.min, ys[i], ys[i - 1]);
+    bin.max = Math.max(bin.max, ys[i], ys[i - 1]);
+  }
+  bins.forEach((bin, i) => {
+    assert.ok(bin.segments > 100, `interval ${i} needs visible line segments`);
+    assert.ok(
+      bin.min < -0.95 && bin.max > 0.95,
+      `interval ${i} needs both wave extrema`,
+    );
+  });
+  assert.ok(sampled.truncated);
+  assert.ok(sampled.evaluations <= 14000);
+});
+
+test("oscillation budget does not join a narrow pole on either side of the viewport", () => {
+  for (const pole of [0.005, 0.137, 0.123456789, 4.99]) {
+    const [xs, ys] = C.sample(
+      (x) => Math.sin(120 * Math.PI * x) + 0.001 / (x - pole),
+      -5,
+      5,
+      2.6,
+    );
+    for (let i = 1; i < xs.length; i++)
+      if (Number.isFinite(ys[i]) && Number.isFinite(ys[i - 1]))
+        assert.ok(
+          !(xs[i - 1] < pole && xs[i] > pole),
+          `finite chord crosses ${pole}`,
+        );
+  }
+});
+
+test("automatic ordinate estimates contain full oscillation amplitudes without following pole refinements", () => {
+  for (const frequency of [80, 120, 160, 240, 400, 600, 1200]) {
+    const values = C.rangeSamples(
+        (x) => Math.sin(frequency * Math.PI * x),
+        -5,
+        5,
+      ),
+      [top, bottom] = C.autoBounds(values);
+    assert.ok(
+      top >= 1 && bottom <= -1,
+      `frequency ${frequency}: [${bottom},${top}]`,
+    );
+    assert.ok(top < 1.5 && bottom > -1.5);
+  }
+  const [top, bottom] = C.autoBounds(C.rangeSamples((x) => 1 / x, -5, 5));
+  assert.ok(top > 1 && top < 1000);
+  assert.ok(bottom < -1 && bottom > -1000);
+  assert.ok(C.rangeSamples(Math.sqrt, -1, 1).some(Number.isNaN));
+});
 test("Taylor classification respects decimal endpoints and logarithm domain", () => {
   for (const a of [0.15, -0.65, -0.55])
     assert.equal(

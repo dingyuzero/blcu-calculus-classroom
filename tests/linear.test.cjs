@@ -531,3 +531,133 @@ test("LDL transpose completes squares for definite, indefinite and zero-leading 
     false,
   );
 });
+
+test("row scales preserve independently sized equations and detect small contradictions", () => {
+  for (const diagonalValues of [
+    [1e15, 1],
+    [1e-14, 1],
+    [1e15, 1, 1e-12],
+  ]) {
+    const A = diagonal(diagonalValues),
+      reduced = LA.rref(A);
+    assert.equal(reduced.rank, A.length);
+    matrixNear(reduced.matrix, LA.eye(A.length));
+    matrixNear(matmul(A, LA.inverse(A)), LA.eye(A.length));
+  }
+  assert.equal(
+    LA.rref([
+      [0.1, 0.2, 0.3],
+      [0.4, 0.5, 0.6],
+      [0.1, 0.2, 0.3],
+    ]).rank,
+    2,
+  );
+  const conflict = LA.solve(
+    [
+      [1, 0],
+      [0, 0],
+    ],
+    [1e15, 1],
+  );
+  assert.equal(conflict.kind, "none");
+  assert.equal(conflict.augRank, 2);
+  verifyRref(conflict.rref);
+  assert.equal(
+    LA.solve(
+      [
+        [1, 0],
+        [0, 1],
+        [0, 1],
+      ],
+      [1e15, 0, 1],
+    ).kind,
+    "none",
+  );
+  const zeroCoordinate = LA.solve(
+    [
+      [-4e8, -3e8],
+      [2e-5, 3e-5],
+      [-4e-12, 0],
+    ],
+    [9e8, -9e-5, 0],
+  );
+  assert.equal(zeroCoordinate.kind, "unique");
+  matrixNear([zeroCoordinate.particular], [[0, -3]]);
+  verifyRref(zeroCoordinate.rref);
+  assert.ok(zeroCoordinate.rref.flat().every(Number.isFinite));
+  for (const scale of [1e-15, 1, 1e15]) {
+    const consistent = LA.solve(
+      [
+        [1, 2],
+        [2 * scale, 4 * scale],
+      ],
+      [3, 6 * scale],
+    );
+    assert.equal(consistent.kind, "infinite");
+    matrixNear([consistent.particular], [[3, 0]]);
+  }
+  const mixed = [
+    [-0.03, 0.01, -0.01, 0.01, 0],
+    [1e10, 3e10, 2e10, 2e10, -4e10],
+    [2e-9, -1e-9, -1e-9, 4e-9, 4e-9],
+    [-0.0001, -0.0001, 0, 0.0001, 0.0003],
+    [-0.006, 0.002, -0.002, 0.002, 0],
+  ];
+  const b = mixed.map((row) => row[4]),
+    sameColumn = LA.solve(mixed, b);
+  assert.equal(sameColumn.kind, "infinite");
+  assert.equal(sameColumn.rank, 4);
+  verifyRref(sameColumn.rref);
+  mixed.forEach((row, i) =>
+    near(
+      apply([row], sameColumn.particular)[0] / Math.max(...row.map(Math.abs)),
+      b[i] / Math.max(...row.map(Math.abs)),
+    ),
+  );
+});
+
+test("matrices already in RREF have no duplicate no-op final step", () => {
+  for (const A of [
+    LA.eye(3),
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    [
+      [1, 0, 2],
+      [0, 1, 3],
+    ],
+  ]) {
+    const reduced = LA.rref(A);
+    assert.equal(reduced.steps.length, 1);
+    matrixNear(reduced.steps[0].matrix, A);
+    matrixNear(reduced.steps[0].elementary, LA.eye(A.length));
+  }
+});
+
+test("large representable eigenvalues and LDL coefficients avoid intermediate overflow", () => {
+  const eig = LA.eigen2([
+    [1e308, -1e307],
+    [1e307, 1e308],
+  ]);
+  eig.values.forEach((value) => {
+    near(value.re / 1e308, 1);
+    near(Math.abs(value.im) / 1e307, 1);
+  });
+  const factor = LA.ldlt2([
+    [1e200, 1e200],
+    [1e200, 2e200],
+  ]);
+  assert.equal(factor.possible, true);
+  matrixNear(factor.L, [
+    [1, 0],
+    [1, 1],
+  ]);
+  matrixNear(
+    factor.D.map((row) => row.map((x) => x / 1e200)),
+    [
+      [1, 0],
+      [0, 1],
+    ],
+  );
+});

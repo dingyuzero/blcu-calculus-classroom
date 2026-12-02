@@ -6,6 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const LA = require("../dist/linear-core.js");
+const matrixEditor = require("../dist/linear-inputs.js");
 const source = fs.readFileSync(
   path.join(__dirname, "../dist/linear-labs.js"),
   "utf8",
@@ -45,7 +46,8 @@ function harness(id, saved = {}) {
     let value = "",
       maximum = "100";
     const listeners = {},
-      end = { textContent: "" };
+      end = { textContent: "" },
+      field = { hidden: false, querySelector: () => end };
     const element = {
       id: key.replace(/^#/, ""),
       tagName,
@@ -54,15 +56,18 @@ function harness(id, saved = {}) {
       textContent: "",
       innerHTML: "",
       outerHTML: "",
+      dataset: {},
+      disabled: false,
       classList: { add() {} },
       remove() {},
       insertAdjacentHTML() {},
-      closest: () => ({ querySelector: () => end }),
+      closest: () => field,
+      querySelector: () => null,
       addEventListener(event, callback) {
         (listeners[event] ||= []).push(callback);
       },
-      dispatch(event) {
-        for (const callback of listeners[event] || []) callback();
+      dispatch(event, detail = {}) {
+        for (const callback of listeners[event] || []) callback({ type: event, target: element, preventDefault() {}, ...detail });
       },
       get value() {
         return value;
@@ -111,6 +116,7 @@ function harness(id, saved = {}) {
   };
   const context = {
     LA,
+    LAMatrixEditor: { ...matrixEditor, mount() {}, sync() {} },
     console,
     currentModule: id,
     renderPlot: null,
@@ -119,11 +125,14 @@ function harness(id, saved = {}) {
     teal: "#318b88",
     topics: [],
     chapterModules: {},
-    $: (selector) => node(selector),
-    $$: (selector) =>
-      selector.includes("range")
-        ? controls.filter((e) => e.type === "range")
-        : controls,
+    $: (selector) => selector === "#la-order" && !nodes.has(selector) ? null : node(selector),
+    $$: (selector) => {
+      if (selector === "[data-step]") return Array.from(nodes.values()).filter((e) => e.dataset.step);
+      if (selector.includes(".la-editor")) return [];
+      if (selector === ".la-free-parameters input") return controls.filter((e) => e.id.startsWith("la-free"));
+      if (selector.includes("range")) return controls.filter((e) => e.type === "range");
+      return controls;
+    },
     num: (name) => +node("#" + name).value,
     esc: (value) => String(value),
     fmt: (value, digits = 4) =>
@@ -144,6 +153,7 @@ function harness(id, saved = {}) {
         /<textarea id="([^"]+)"[^>]*>([\s\S]*?)<\/textarea>/g,
       ))
         node("#" + match[1], "TEXTAREA").value = match[2];
+      for (const match of fields.matchAll(/<button[^>]+data-step="([^"]+)"/g)) node("step-" + match[1], "BUTTON").dataset.step = match[1];
       // The page scaffold restores once while range controls still have their
       // static HTML bounds. laBind must derive dynamic bounds and restore again.
       context.restoreControls();
@@ -200,6 +210,11 @@ function harness(id, saved = {}) {
       return api;
     },
     element: (name) => node("#" + name),
+    step(action) { node("step-" + action).dispatch("click"); return api; },
+    productCell(row, column) {
+      node("#la-result").dispatch("click", { target: { closest: () => ({ dataset: { productCell: `${row},${column}` } }) } });
+      return api;
+    },
     get metrics() {
       return currentMetrics;
     },
@@ -233,6 +248,54 @@ function harness(id, saved = {}) {
 
 test("all twelve initial demonstrations render numeric results", () => {
   for (const id of ids) harness(id).good();
+});
+
+test("matrix multiplication selects the corresponding row and column for any result cell", () => {
+  const page = harness("matrix");
+  page.input("la-a", [[1, 2, 3], [4, 5, 6]]).input("la-b", [[1, 2], [3, 4], [5, 6]]).good();
+  page.productCell(1, 1).good();
+  assert.match(page.html, /第 2 行 × 第 2 列/);
+  assert.match(page.html, /\(4\) × \(2\) \+ \(5\) × \(4\) \+ \(6\) × \(6\) = 64/);
+  page.input("la-operation", "transpose").good();
+  assert.doesNotMatch(page.html, /data-product-cell/);
+});
+
+test("matrix row resizing keeps the right-hand vector aligned and preserves existing entries", () => {
+  const page = harness("inverse");
+  page.input("la-a", LA.eye(4)).good();
+  assert.deepEqual(LA.parse(page.element("la-b").value), [[1], [2], [0], [0]]);
+  page.input("la-a", LA.eye(2)).good();
+  assert.deepEqual(LA.parse(page.element("la-b").value), [[1], [2]]);
+});
+
+test("elimination step buttons move through and persist the existing calculation", () => {
+  const page = harness("elimination"), slider = page.element("la-step");
+  assert.equal(+slider.value, 0);
+  page.step("next").good();
+  assert.equal(+slider.value, 1);
+  page.step("last").good();
+  assert.equal(+slider.value, +slider.max);
+  page.step("previous").good();
+  assert.equal(+slider.value, +slider.max - 1);
+  page.step("first").good();
+  assert.equal(+slider.value, 0);
+  assert.equal(page.saved["la-step"], "0");
+});
+
+test("all active nullspace sliders change the solution and follow the actual nullity", () => {
+  const page = harness("nullspace"), A = [[1, 2, -1, 3, 0], [2, 4, -2, 6, 0]];
+  page.input("la-a", A).input("la-free", 0.5).input("la-free-2", -1.2).input("la-free-3", 2).input("la-free-4", -3).good();
+  const x = page.table.rows.map((row) => row[1]);
+  LA.multiply(A, x.map((value) => [value])).forEach((row, i) => near(row[0], [1, 2][i]));
+  assert.equal(page.element("la-free-4").disabled, false);
+  assert.equal(page.element("la-free-5").disabled, true);
+  assert.match(page.html, /\(-3\)v₄/);
+  page.input("la-a", LA.eye(3)).good();
+  assert.equal(page.element("la-free").disabled, true);
+  page.input("la-a", [[0, 0, 0, 0, 0]]).input("la-b", [[0]]).good();
+  assert.equal(page.element("la-free-5").disabled, false);
+  page.input("la-free-5", 2.4).good();
+  near(page.table.rows[4][1], 2.4);
 });
 
 test("orders 2 to 5, determinant examples and permutation sums agree", () => {

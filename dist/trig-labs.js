@@ -195,6 +195,24 @@ function trigReference(inverted = false) {
       "",
     )}</div><p>${inverted ? "反函数返回的角称为主值，本页六种主值范围如上。" : "单位圆半径为 1，点 P=(x,y)=(cos θ,sin θ)。表中 k 为任意整数；π 弧度=180°。"}</p></section>`;
 }
+function trigAxisTicks(lo, hi, pixels) {
+  const count = Math.max(3, Math.min(8, Math.floor(pixels / 65))),
+    rawStep = (hi - lo) / count,
+    power = 10 ** Math.floor(Math.log10(rawStep)),
+    step = [1, 2, 2.5, 5, 10].find((n) => n >= rawStep / power) * power,
+    first = Math.ceil(lo / step - 1e-10),
+    last = Math.floor(hi / step + 1e-10);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => {
+    const value = Number(((first + i) * step).toPrecision(13));
+    return {
+      value,
+      label:
+        value !== 0 && (Math.abs(value) >= 1e5 || Math.abs(value) < 0.001)
+          ? value.toExponential(2).replace(/\.?(0+)e/, "e")
+          : fmt(value, Math.max(2, 1 - Math.floor(Math.log10(step)))),
+    };
+  });
+}
 // SVG panels share coordinates for geometry, sampling and reflected inverse graphs.
 function trigDrawing(W, H) {
   let parts = [
@@ -222,17 +240,13 @@ function trigDrawing(W, H) {
         screenLine(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), color, dash, width);
     };
     if (ticks) {
-      const step = hi - lo > 15 ? 2 : hi - lo > 7 ? 1 : 0.5;
-      for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+      for (const { value: v, label } of trigAxisTicks(lo, hi, w)) {
         ln([v, bottom], [v, top], "#edf0f6");
-        if (Math.abs(v) > 1e-8)
-          text(X(v), y + h + 20, fmt(v, 2), "#798390", 12, "middle");
+        if (v !== 0) text(X(v), y + h + 20, label, "#798390", 12, "middle");
       }
-      const sy = top - bottom > 12 ? 2 : top - bottom > 5 ? 1 : 0.5;
-      for (let v = Math.ceil(bottom / sy) * sy; v <= top + 1e-9; v += sy) {
+      for (const { value: v, label } of trigAxisTicks(bottom, top, h)) {
         ln([lo, v], [hi, v], "#edf0f6");
-        if (Math.abs(v) > 1e-8)
-          text(x - 7, Y(v) + 4, fmt(v, 2), "#798390", 12, "end");
+        if (v !== 0) text(x - 7, Y(v) + 4, label, "#798390", 12, "end");
       }
     }
     ln([lo, 0], [hi, 0], "#aab3c2");
@@ -247,11 +261,13 @@ function trigDrawing(W, H) {
       let d = "",
         pen = false;
       for (const [px, py] of points) {
+        const nx = (px - lo) / (hi - lo),
+          ny = (py - bottom) / (top - bottom);
         if (
-          !Number.isFinite(px) ||
-          !Number.isFinite(py) ||
-          Math.abs(py) > 1e5 ||
-          Math.abs(px) > 1e5
+          !Number.isFinite(nx) ||
+          !Number.isFinite(ny) ||
+          Math.abs(nx) > 1e4 ||
+          Math.abs(ny) > 1e4
         ) {
           pen = false;
           continue;
@@ -582,7 +598,7 @@ function trigSine() {
               : `③ ${key} θ = ${m.sine}`,
           false,
         );
-      trigPiGrid(d, f, lo, hi, -Math.floor(h), Math.floor(h));
+      trigPiGrid(d, f, lo, hi, -h, h);
       trigCurve(f, k, lo, hi);
       f.line([theta, -h], [theta, h], "#8998ab", "3 3", 1);
       f.point(theta, v[k], trigInfo[k].color);

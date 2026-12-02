@@ -30,6 +30,7 @@ function walk(dir) {
 }
 walk(dist);
 for (const file of [
+  "docs/线性代数学习说明.md",
   "docs/使用说明.md",
   "docs/三角函数学习说明.md",
   "docs/开发交接.md",
@@ -55,7 +56,13 @@ for (const [source, dest] of pairs)
     hash(path.join(dist, "vendor", dest))
   )
     problems.push("Vendored bundle differs: " + dest);
-for (const name of ["使用说明.md", "开发交接.md", "公开与离线部署.md", "三角函数学习说明.md"])
+for (const name of [
+  "线性代数学习说明.md",
+  "使用说明.md",
+  "开发交接.md",
+  "公开与离线部署.md",
+  "三角函数学习说明.md",
+])
   if (
     hash(path.join(base, "docs", name)) !== hash(path.join(dist, "docs", name))
   )
@@ -69,6 +76,6 @@ if (problems.length) {
       localReferences,
       missing: 0,
       bundleCopiesVerified: pairs.length,
-      documentCopiesVerified: 4,
+      documentCopiesVerified: 5,
     }),
   );

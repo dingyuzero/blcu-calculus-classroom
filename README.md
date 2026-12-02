@@ -1,9 +1,13 @@
 # 北京语言大学 Ding Lab · 高数课程资源系统
 
-用于心理学专业高等数学课堂的交互资源网站。七章、二十五个演示，含六种三角函数及反函数、函数、极限、微积分、泰勒展开与心理学数学模型。
+版本 2.2.0 · 2026-12-02。
+
+用于心理学专业数学课堂的交互资源网站。八个主题、四十五个演示，含三角函数及反函数、函数、极限、微积分、泰勒展开、心理学数学模型和线性代数。线性代数实验室按同济《工程数学·线性代数》第七版六章、三十节组织，提供二十个实验，支持 2、3、4、5 阶行列式和矩阵运算。
 
 - [三角函数板块](https://dingyuzero.github.io/blcu-calculus-classroom/#trig)
 - [三角函数学习说明](docs/三角函数学习说明.md)
+- [线性代数交互实验室](https://dingyuzero.github.io/blcu-calculus-classroom/#linear)
+- [线性代数学习说明与教材逐节对应](docs/线性代数学习说明.md)
 - [公开网站](https://dingyuzero.github.io/blcu-calculus-classroom/)
 - [单 HTML 离线版与交付包](https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest)
 - [使用说明书](docs/使用说明.md)

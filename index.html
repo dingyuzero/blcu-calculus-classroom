@@ -12,21 +12,25 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/jsxgraph.css" />
     <link rel="stylesheet" href="vendor/katex.min.css" />
-    <link rel="stylesheet" href="styles.css?v=2.2.0" />
+    <link rel="stylesheet" href="styles.css?v=2.3.0-release" />
     <script defer src="vendor/math.js"></script>
     <script defer src="vendor/jsxgraphcore.js"></script>
     <script defer src="vendor/katex.min.js"></script>
-    <script defer src="math-core.js?v=2.2.0"></script>
-    <script defer src="math-extra.js?v=2.2.0"></script>
-    <script defer src="plot-engine.js?v=2.2.0"></script>
-    <script defer src="extra-labs.js?v=2.2.0"></script>
-    <script defer src="trig-core.js?v=2.2.0"></script>
-    <script defer src="trig-labs.js?v=2.2.0"></script>
-    <link rel="stylesheet" href="linear.css?v=2.2.0" />
-    <script defer src="linear-core.js?v=2.2.0"></script>
-    <script defer src="linear-advanced.js?v=2.2.0"></script>
-    <script defer src="linear-labs.js?v=2.2.0"></script>
-    <script defer src="app.js?v=2.2.0"></script>
+    <script defer src="math-core.js?v=2.3.0-release"></script>
+    <script defer src="math-extra.js?v=2.3.0-release"></script>
+    <script defer src="plot-engine.js?v=2.3.0-release"></script>
+    <script defer src="extra-labs.js?v=2.3.0-release"></script>
+    <script defer src="trig-core.js?v=2.3.0-release"></script>
+    <script defer src="trig-labs.js?v=2.3.0-release"></script>
+    <link rel="stylesheet" href="linear.css?v=2.3.0-release" />
+    <script defer src="linear-core.js?v=2.3.0-release"></script>
+    <script defer src="linear-inputs.js?v=2.3.0-release"></script>
+    <script defer src="linear-advanced.js?v=2.3.0-release"></script>
+    <script defer src="linear-labs.js?v=2.3.0-release"></script>
+    <link rel="stylesheet" href="linear-inputs.css?v=2.3.0-release" />
+    <link rel="stylesheet" href="classroom.css?v=2.3.0-release" />
+    <script defer src="classroom.js?v=2.3.0-release"></script>
+    <script defer src="app.js?v=2.3.0-release"></script>
   </head>
   <body>
     <a class="skip" href="#main">跳到主要内容</a>
@@ -88,7 +92,12 @@
           ><strong id="breadcrumb">课程总览</strong>
         </div>
         <div class="top-actions">
-          <span class="semester">MATHEMATICS × PSYCHOLOGY</span
+          <button
+            class="button small find-experiment"
+            id="find-experiment"
+            aria-haspopup="dialog"
+          >
+            查找实验 <kbd>/</kbd></button
           ><button id="present" class="button small">
             ⛶ <span>课堂演示</span>
           </button>

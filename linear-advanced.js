@@ -41,7 +41,44 @@ function laAdvVector(v) {
 function laAdvBasis(vectors, dimension, title) {
   return vectors.length
     ? laHTMLMatrix(LA.transpose(vectors), title)
-    : `<p><strong>${esc(title)}</strong> = {0}（${dimension} 维零向量）</p>`;
+    : `<p><strong>${esc(title)}</strong>为空集 ∅；对应零子空间 {0} ⊂ ℝ<sup>${dimension}</sup>，维数为 0。</p>`;
+}
+function laAdvEigenTolerances(A, eigen) {
+  // Resolve each direction at its own scale. A tiny diagonal entry can be
+  // meaningful while a similarly small cancellation residue represents zero.
+  return eigen.values.map((_, k) =>
+    A.reduce(
+      (sum, row, i) =>
+        sum +
+        row.reduce(
+          (s, value, j) =>
+            s +
+            64 *
+              Number.EPSILON *
+              Math.abs(eigen.vectors[i][k] * value * eigen.vectors[j][k]),
+          0,
+        ),
+      0,
+    ),
+  );
+}
+function laAdvContourDescription(A, level) {
+  const eigen = LA.symmetricEigen(A),
+    tolerance = laAdvEigenTolerances(A, eigen);
+  const positive = eigen.values.filter((v, i) => v > tolerance[i]).length;
+  const negative = eigen.values.filter((v, i) => v < -tolerance[i]).length;
+  if (level === 0) {
+    if (!positive && !negative)
+      return "k=0 时，每个点都满足方程，等高集是整个平面";
+    if (positive && negative) return "k=0 时，等高集是两条相交直线";
+    if (positive + negative === 1) return "k=0 时，等高集是通过原点的一条直线";
+    return "k=0 时，等高集只有原点";
+  }
+  if ((level > 0 && !positive) || (level < 0 && !negative))
+    return `当前二次型取不到 ${fmt(level)}，因此这条等高线为空`;
+  if (positive && negative) return "当前等高线是双曲线";
+  if (positive + negative === 1) return "当前等高线是两条平行直线";
+  return "当前等高线是椭圆";
 }
 function laAdvArrow(f, vector, color, label, origin = [0, 0]) {
   const end = [origin[0] + vector[0], origin[1] + (vector[1] || 0)];
@@ -96,22 +133,28 @@ function laOrthogonal() {
       gs = LA.gramSchmidt(vectors),
       t = Number($("#lao-t").value),
       u = vectors[0],
-      v = vectors[1] || vectors[0],
-      uu = laAdvDot(u, u),
-      proj = uu > 0 ? u.map((x) => (x * laAdvDot(v, u)) / uu) : u.map(() => 0),
+      hasSecond = vectors.length > 1,
+      v = vectors[1] || u.map(() => 0),
+      length = Math.hypot(...u),
+      unit = length ? u.map((x) => x / length) : u.map(() => 0),
+      proj = unit.map((x) => x * laAdvDot(v, unit)),
       moving = v.map((x, i) => x - t * proj[i]),
       extent = laAdvExtent(u, v, moving);
     laPlot((f, d) => {
       laAdvArrow(f, u, purple, "v₁");
-      laAdvArrow(f, v, orange, "v₂");
-      laAdvArrow(f, moving, teal, `v₂ − ${fmt(t, 2)}投影`);
-      f.line([proj[0], proj[1]], [v[0], v[1]], "#8b97a8", "5 4", 2);
+      if (hasSecond) {
+        laAdvArrow(f, v, orange, "v₂");
+        laAdvArrow(f, moving, teal, `v₂ − ${fmt(t, 2)}投影`);
+        f.line([proj[0], proj[1]], [v[0], v[1]], "#8b97a8", "5 4", 2);
+      }
       d.text(
         52,
         30,
-        A.length === 2
-          ? "去掉平行分量，得到垂直分量"
-          : "图示前两个坐标投影；完整向量见下表",
+        !hasSecond
+          ? "单个非零向量除以长度，即得到单位向量"
+          : A.length === 2
+            ? "去掉平行分量，得到垂直分量"
+            : "图示前两个坐标投影；完整向量见下表",
         "#536179",
         16,
       );
@@ -119,7 +162,7 @@ function laOrthogonal() {
     const gram = LA.multiply(LA.transpose(A), A),
       Q = gs.orthonormal.length ? LA.transpose(gs.orthonormal) : null;
     laResult(
-      `<p>紫色 v₁，橙色 v₂，青色为当前去掉投影后的向量。内积为零表示垂直，‖v‖=√⟨v,v⟩。</p>${laHTMLMatrix(gram, "原向量的内积矩阵 AᵀA")}${laAdvBasis(gs.orthogonal, A.length, "正交向量组")}${Q ? laHTMLMatrix(Q, "单位正交向量组 Q") + laHTMLMatrix(LA.multiply(LA.transpose(Q), Q), "QᵀQ") : ""}<p>${gs.dependentIndices.length ? `第 ${gs.dependentIndices.map((i) => i + 1).join("、")} 列去掉已有方向后为零；保留 ${gs.orthogonal.length} 个独立方向。` : `得到 ${gs.orthogonal.length} 个两两正交的方向。`}</p>`,
+      `<p>${hasSecond ? "紫色 v₁，橙色 v₂，青色为当前去掉投影后的向量。" : "当前向量组只有一列，非零向量归一化后就是一组单位正交基。"}内积为零表示正交，‖v‖=√⟨v,v⟩。</p>${laHTMLMatrix(gram, "原向量的内积矩阵 AᵀA")}${laAdvBasis(gs.orthogonal, A.length, "正交向量组")}${Q ? laHTMLMatrix(Q, "单位正交向量组 Q") + laHTMLMatrix(LA.multiply(LA.transpose(Q), Q), "QᵀQ") : ""}<p>${gs.dependentIndices.length ? `第 ${gs.dependentIndices.map((i) => i + 1).join("、")} 列去掉已有方向后为零；保留 ${gs.orthogonal.length} 个独立方向。` : `得到 ${gs.orthogonal.length} 个两两正交的方向。`}</p>`,
       `${gs.orthogonal.length} 个独立方向`,
       "内积决定夹角；归一化令长度为 1。",
       ["向量", ...A.map((_, i) => "坐标 " + (i + 1)), "长度"],
@@ -310,13 +353,15 @@ function laSimilarity() {
       cols = laAdvColumns(P),
       images = laAdvColumns(AP),
       extent = laAdvExtent(...cols, ...images),
-      diagonal = B.every((r, i) =>
-        r.every(
-          (v, j) =>
-            i === j ||
-            Math.abs(v) <=
-              64 * Number.EPSILON * Math.max(...B.flat().map(Math.abs)),
+      tolerance = LA.multiply(
+        LA.multiply(
+          inv.map((row) => row.map((v) => 64 * Number.EPSILON * Math.abs(v))),
+          A.map((row) => row.map(Math.abs)),
         ),
+        P.map((row) => row.map(Math.abs)),
+      ),
+      diagonal = B.every((r, i) =>
+        r.every((v, j) => i === j || Math.abs(v) <= tolerance[i][j]),
       );
     laPlot((f, d) => {
       cols
@@ -338,7 +383,7 @@ function laSimilarity() {
     const trace = (M) => M.reduce((s, r, i) => s + r[i], 0),
       realState = A.length === 2 ? LA.eigen2(A) : null;
     laResult(
-      `${laHTMLMatrix(B, "B = P⁻¹AP")}${laHTMLMatrix(AP, "AP")}${laHTMLMatrix(LA.multiply(P, B), "PB")}<p>${diagonal ? "B 为对角矩阵：每个新基方向分别伸缩，列向量 pᵢ 是 A 的特征向量。" : realState && !realState.diagonalizable ? "该矩阵没有两条独立实特征方向，不能在实数域用特征基对角化。" : "B 含非零的非对角元素；选择独立特征向量作 P 的列，可进一步检验对角化。"}</p>`,
+      `${laHTMLMatrix(B, "B = P⁻¹AP")}${laHTMLMatrix(AP, "AP")}${laHTMLMatrix(LA.multiply(P, B), "PB")}<p>${diagonal ? "B 为对角矩阵：每个新基方向分别伸缩，列向量 pᵢ 是 A 的特征向量。" : realState && !realState.diagonalizable ? "该矩阵没有两条独立实特征方向，不能在实数域用特征基对角化。" : `B 含非零的非对角元素；若能找到 ${A.length} 个线性无关的特征向量，以它们为列组成 P，就能将 A 对角化。`}</p>`,
       diagonal ? "已经对角化" : "得到新的坐标表示",
       "相似变换保留特征多项式、行列式、迹和秩。",
       ["量", "A", "P⁻¹AP"],
@@ -355,9 +400,9 @@ function laAdvContours(f, A, level, extent) {
   const eigen = LA.symmetricEigen(A),
     l = eigen.values,
     Q = eigen.vectors,
-    tol = 64 * Number.EPSILON * Math.max(...l.map(Math.abs));
+    tol = laAdvEigenTolerances(A, eigen);
   if (level === 0) {
-    if (l.every((v) => Math.abs(v) <= tol)) {
+    if (l.every((v, i) => Math.abs(v) <= tol[i])) {
       f.path(
         [
           [-extent, -extent],
@@ -373,7 +418,7 @@ function laAdvContours(f, A, level, extent) {
       );
       return;
     }
-    if (l[0] * l[1] < -tol * tol) {
+    if (l[0] < -tol[0] && l[1] > tol[1]) {
       for (const sign of [-1, 1]) {
         const v = laAdvApply(Q, [
             Math.sqrt(Math.abs(l[1])),
@@ -389,7 +434,7 @@ function laAdvContours(f, A, level, extent) {
         );
       }
     } else {
-      const index = l.findIndex((v) => Math.abs(v) <= tol);
+      const index = l.findIndex((v, i) => Math.abs(v) <= tol[i]);
       if (index >= 0) {
         const v = Q.map((row) => row[index]);
         f.line(
@@ -463,10 +508,9 @@ function laQuadratic() {
     laAdvSymmetric(A);
     if (A.length < 2) throw Error("请输入至少二阶对称矩阵。");
     const eig = LA.symmetricEigen(A),
-      scale = Math.max(...eig.values.map(Math.abs)),
-      tol = 64 * Number.EPSILON * scale,
-      pos = eig.values.filter((v) => v > tol).length,
-      neg = eig.values.filter((v) => v < -tol).length,
+      tol = laAdvEigenTolerances(A, eig),
+      pos = eig.values.filter((v, i) => v > tol[i]).length,
+      neg = eig.values.filter((v, i) => v < -tol[i]).length,
       kind =
         pos === A.length
           ? "正定"
@@ -512,7 +556,7 @@ function laQuadratic() {
         LA.det(A.slice(0, i + 1).map((row) => row.slice(0, i + 1))),
       );
     laResult(
-      `<p>该二次型为<strong>${kind}</strong>。惯性指数：正 ${pos}，负 ${neg}，零 ${A.length - pos - neg}。正定对应所有特征值为正，也等价于所有顺序主子式为正。</p>${laHTMLMatrix(eig.vectors, "正交特征基 Q")}${laHTMLMatrix(D, "标准形矩阵 QᵀAQ")}<p>标准形：${eig.values.map((v, i) => `(${fmt(v)})y${i + 1}²`).join(" + ")}。</p>`,
+      `<p>该二次型为<strong>${kind}</strong>。惯性指数：正 ${pos}，负 ${neg}，零 ${A.length - pos - neg}。正定对应所有特征值为正，也等价于所有顺序主子式为正。</p><p>${A.length > 2 ? "图中的二维截面上，" : ""}${laAdvContourDescription(slice, level)}。</p>${laHTMLMatrix(eig.vectors, "正交特征基 Q")}${laHTMLMatrix(D, "标准形矩阵 QᵀAQ")}<p>标准形：${eig.values.map((v, i) => `(${fmt(v)})y${i + 1}²`).join(" + ")}。</p>`,
       kind,
       `特征值：${eig.values.map((v) => fmt(v)).join("，")}`,
       ["序号", "特征值", "顺序主子式"],
@@ -570,7 +614,7 @@ function laCompleting() {
     let S = LA.eye(2),
       B = A,
       note = "直接以 x₁ 的平方项配方。";
-    const tol = 1e-12 * Math.max(1, ...A.flat().map(Math.abs));
+    const tol = 64 * Number.EPSILON * Math.max(...A.flat().map(Math.abs));
     if (Math.abs(A[0][0]) <= tol && Math.abs(A[1][1]) > tol) {
       S = [
         [0, 1],
@@ -953,7 +997,7 @@ function laPolynomial() {
       `<p>P₂ 包含次数不超过 2 的实多项式，维数为 3。当前基：${names[basis]}。</p>${laHTMLMatrix(laAdvColumn(coords), "p 在当前基下的坐标")}${laHTMLMatrix(matrix, "求导变换在当前基下的矩阵")}${laHTMLMatrix(laAdvColumn(derivedCoords), "p′ 在当前基下的坐标")}<p>求导的核为所有常数多项式，维数 1；像为 P₁=span{1,t}，维数 2。连续求导三次得到零，因此 D³=0。</p>`,
       `p(${fmt(t)})=${fmt(p(t))}`,
       `p′(${fmt(t)})=${fmt(dp(t))}；基变了，多项式没有变。`,
-      ["对象", "常数项", "一次项", "二次项"],
+      ["对象", "第 1 分量", "第 2 分量", "第 3 分量"],
       [
         ["p 的标准系数", ...coeff],
         ["p 的当前基坐标", ...coords],

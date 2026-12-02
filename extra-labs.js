@@ -167,8 +167,13 @@ function inverseLab() {
         kind === "square" ? (x) => (x >= 0 ? x * x : NaN) : (x) => base ** x,
       inv = kind === "square" ? Math.sqrt : (x) => CalcExtra.logBase(x, base),
       b = f(a),
-      edge = Math.max(5, b + 1);
-    initBoard([-1, edge, edge, -1]);
+      edge = Math.max(5, b + 1),
+      plot = $("#plot"),
+      aspect = plot.clientWidth / plot.clientHeight,
+      center = (edge - 1) / 2,
+      halfX = ((edge + 1) * Math.max(1, aspect)) / 2,
+      halfY = ((edge + 1) * Math.max(1, 1 / aspect)) / 2;
+    initBoard([center - halfX, center + halfY, center + halfX, center - halfY]);
     curve(f);
     curve(inv, orange);
     line((x) => x, teal, 2);

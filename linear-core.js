@@ -116,12 +116,15 @@
     const matrix = clone(A),
       m = A.length,
       n = A[0].length;
-    // Unprocessed rows retain their original units until their pivot is normalized.
-    const tolerance =
-      32 *
-      EPS *
-      Math.max(m, coefficientCols) *
-      maxAbs(A.map((row) => row.slice(0, coefficientCols)));
+    // Each equation has its own units. Carry its roundoff scale through the
+    // same row operations instead of comparing every pivot with one large entry.
+    const errors = A.map(
+      (row) =>
+        32 *
+        EPS *
+        Math.max(m, coefficientCols) *
+        maxAbs([row.slice(0, coefficientCols)]),
+    );
     const pivots = [],
       steps = [
         { label: "初始矩阵", matrix: clone(matrix), elementary: eye(m) },
@@ -130,15 +133,24 @@
       steps.push({ label, matrix: clone(matrix), elementary });
     let row = 0;
     for (let col = 0; col < coefficientCols && row < m; col++) {
-      let best = row;
-      for (let r = row + 1; r < m; r++)
-        if (Math.abs(matrix[r][col]) > Math.abs(matrix[best][col])) best = r;
-      if (Math.abs(matrix[best][col]) <= tolerance) {
+      let best = -1,
+        bestRatio = -1;
+      for (let r = row; r < m; r++) {
+        const candidate = Math.abs(matrix[r][col]);
+        if (candidate <= errors[r]) continue;
+        const ratio = errors[r] ? candidate / errors[r] : Infinity;
+        if (ratio > bestRatio) {
+          best = r;
+          bestRatio = ratio;
+        }
+      }
+      if (best === -1) {
         for (let r = row; r < m; r++) matrix[r][col] = 0;
         continue;
       }
       if (best !== row) {
         [matrix[row], matrix[best]] = [matrix[best], matrix[row]];
+        [errors[row], errors[best]] = [errors[best], errors[row]];
         const E = eye(m);
         [E[row], E[best]] = [E[best], E[row]];
         snapshot(`R${row + 1} 与 R${best + 1} 交换`, E);
@@ -146,6 +158,7 @@
       const pivot = matrix[row][col];
       if (pivot !== 1) {
         matrix[row] = matrix[row].map((x) => x / pivot);
+        errors[row] /= Math.abs(pivot);
         matrix[row][col] = 1;
         const E = eye(m);
         E[row][row] = 1 / pivot;
@@ -155,6 +168,7 @@
         if (r !== row && matrix[r][col] !== 0) {
           const factor = matrix[r][col];
           for (let c = 0; c < n; c++) matrix[r][c] -= factor * matrix[row][c];
+          errors[r] += Math.abs(factor) * errors[row];
           matrix[r][col] = 0;
           const E = eye(m);
           E[r][row] = -factor;
@@ -163,10 +177,7 @@
       pivots.push(col);
       row++;
     }
-    if (
-      steps.length === 1 ||
-      JSON.stringify(steps.at(-1).matrix) !== JSON.stringify(matrix)
-    )
+    if (JSON.stringify(steps.at(-1).matrix) !== JSON.stringify(matrix))
       snapshot("行最简形");
     return { matrix, pivots, rank: pivots.length, steps };
   }
@@ -201,16 +212,51 @@
         A.map((row, i) => [...row, b[i]]),
         n,
       );
-    const rhsTolerance =
-      64 * EPS * Math.max(A.length, n) * Math.max(0, ...b.map(Math.abs));
-    const inconsistent = reduced.matrix
-      .slice(reduced.rank)
-      .some((row) => Math.abs(row[n]) > rhsTolerance);
     const basis = basisFromRref(reduced, n),
       particular = Array(n).fill(0);
     reduced.pivots.forEach(
       (pivot, i) => (particular[pivot] = reduced.matrix[i][n]),
     );
+    let rhsScale = b.map(Math.abs);
+    for (const step of reduced.steps.slice(1))
+      rhsScale = step.elementary.map((row) =>
+        row.reduce((sum, x, j) => sum + Math.abs(x) * rhsScale[j], 0),
+      );
+    const coordinateError = Array(n).fill(0),
+      roundoff = 64 * EPS * Math.max(A.length, n);
+    reduced.pivots.forEach((pivot, i) => {
+      coordinateError[pivot] = roundoff * rhsScale[i];
+    });
+    // Check the candidate against each original equation. A zero equation with
+    // a nonzero right side remains a contradiction even beside a very large row.
+    const inconsistent =
+      reduced.matrix.slice(reduced.rank).some((row) => row[n] !== 0) &&
+      A.some((row, i) => {
+        const terms = row.map((value, j) => value * particular[j]);
+        const residual = Math.abs(
+          terms.reduce((sum, value) => sum + value, 0) - b[i],
+        );
+        const tolerance =
+          roundoff *
+            (Math.abs(b[i]) +
+              terms.reduce((sum, value) => sum + Math.abs(value), 0)) +
+          row.reduce(
+            (sum, value, j) => sum + Math.abs(value) * coordinateError[j],
+            0,
+          );
+        return residual > tolerance;
+      });
+    if (
+      !inconsistent &&
+      reduced.matrix.slice(reduced.rank).some((row) => row[n] !== 0)
+    ) {
+      for (let i = reduced.rank; i < A.length; i++) reduced.matrix[i][n] = 0;
+      reduced.steps.push({
+        label: "行最简形",
+        matrix: clone(reduced.matrix),
+        elementary: eye(A.length),
+      });
+    }
     // A conflicting system has one additional pivot in the augmented column.
     // Keep the coefficient pivots above for rank and the homogeneous basis.
     if (inconsistent) {
@@ -306,8 +352,8 @@
     if (Math.abs(discriminant) <= 8 * EPS * (Math.abs(term1) + Math.abs(term2)))
       discriminant = 0;
     if (discriminant < 0) {
-      const re = (trace * magnitude) / 2,
-        im = (Math.sqrt(-discriminant) * magnitude) / 2;
+      const re = (trace / 2) * magnitude,
+        im = (Math.sqrt(-discriminant) / 2) * magnitude;
       return {
         values: [
           { re, im },
@@ -432,7 +478,7 @@
       ],
       D: [
         [a, 0],
-        [0, c - (b * b) / a],
+        [0, c - (b / a) * b],
       ],
     };
   }

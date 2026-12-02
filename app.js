@@ -217,24 +217,32 @@ try {
 }
 function persistTopic(id, values) {
   // Merge one topic so a second classroom tab cannot overwrite unrelated edits.
-  try {
-    const latest = JSON.parse(localStorage.getItem(storageKey) || "{}");
-    if (latest && typeof latest === "object" && !Array.isArray(latest))
-      savedControls = latest;
-  } catch {}
+  if (storageAvailable) {
+    try {
+      const latest = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      if (latest && typeof latest === "object" && !Array.isArray(latest))
+        savedControls = latest;
+    } catch {
+      storageAvailable = false;
+    }
+  }
   if (values === null) delete savedControls[id];
   else savedControls[id] = values;
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(savedControls));
-  } catch {
-    storageAvailable = false;
+  if (storageAvailable) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(savedControls));
+    } catch {
+      storageAvailable = false;
+    }
+  }
+  if (!storageAvailable) {
     const status = $(".saved-state");
     if (status)
       status.textContent = "浏览器未开放本地存储 · 本次页面内保留参数";
   }
 }
 window.addEventListener("storage", (event) => {
-  if (event.key !== storageKey) return;
+  if (event.key !== storageKey || !storageAvailable) return;
   try {
     const latest = JSON.parse(event.newValue || "{}");
     if (latest && typeof latest === "object" && !Array.isArray(latest))
@@ -373,11 +381,11 @@ function home() {
   $("#main").innerHTML =
     `<section class="hero"><div class="hero-text"><div class="eyebrow">A LITTLE EXPLORATION. A DEEPER UNDERSTANDING.</div><h1>让抽象的数学，<br>变得<em>直观。</em></h1><p>从函数的一条曲线，到理解心理学的一种方式。<br>在观察、操作与讨论中，发现高等数学的意义。</p><a class="button primary" href="#function">开始探索 <span>↗</span></a> <a class="button" href="#guide">课堂使用指南</a></div><div class="hero-art">${miniGraph("taylor", true)}<span class="hero-formula">f(x) ≈ ∑ aₙ(x − a)ⁿ</span><span class="hero-tag">用多项式，一步步接近真实</span></div></section>
  <div class="intro-strip"><span><strong>08</strong>课程主题</span><span><strong>45</strong>交互演示</span><span><strong>07</strong>开源项目</span><span class="strip-note">无需安装 · 即开即用 · 支持课堂投影</span></div>
- <section class="trig-home-banner"><div><span class="eyebrow">TRIGONOMETRY</span><h2>从一个角，认识六种三角函数</h2><p>单位圆、同步曲线、反函数与切线：把 sin、cos、tan、cot、sec、csc 连起来。</p></div><a class="button primary" href="#trig">进入三角函数板块 ↗</a></section>
+ <section class="trig-home-banner"><div><span class="eyebrow">TRIGONOMETRY</span><h2>从一个角，认识六种三角函数</h2><p>单位圆、同步曲线、反函数与切线：把 sin、cos、tan、cot、sec、csc 连起来。</p></div><a class="button primary" href="#trig">进入三角函数板块</a></section>
  <section class="trig-home-banner linear-home-banner"><div><span class="eyebrow">LINEAR ALGEBRA</span><h2>让矩阵运算，看得见过程</h2><p>同济《工程数学·线性代数》六章 · 20 个实验。计算 2～5 阶行列式，逐步消元，观察特征方向与坐标变换。</p></div><a class="button primary" href="#linear">进入线性代数实验室</a></section>
- <div class="section-heading"><div><h2>把数学，放进实验室</h2><p>选择一个主题，调整参数，让理解在变化中发生。</p></div><span class="text-link">按课程进度自由探索 ↓</span></div>
- <div class="lab-grid">${topics.map((t, i) => `<a class="lab-card" href="#${t.id}"><div class="card-art"><span class="card-index">LAB / 0${i + 1}</span><span class="card-chip">${t.time}</span>${miniGraph(t.id)}</div><div class="card-body"><h3>${t.title}</h3><p>${(t.id === "linear" ? laGroups : chapterModules[t.id]).map((m) => m.title).join(" · ")}</p><div class="card-bottom"><span>${chapterModules[t.id].length} 个演示 · 参数分别保存</span><span>进入实验 ↗</span></div></div></a>`).join("")}</div>
- <div class="section-heading"><div><h2>一节课，从一个好问题开始</h2><p>建议演示路线 · 约 25 分钟</p></div></div><section class="class-path"><div class="path-icon">′</div><div class="path-copy"><h3>学习越久，进步一定越快吗？</h3><p>从函数形状出发，走向变化率，再回到学习曲线。</p></div><div class="path-steps"><span>函数图像</span>→<span>导数</span>→<span>学习曲线</span></div><a class="button" href="#guide">查看课堂路线 ↗</a></section>`;
+ <div class="section-heading"><div><h2>把数学，放进实验室</h2><p>选择一个主题，调整参数，让理解在变化中发生。</p></div><span class="text-link">按课程进度自由探索</span></div>
+ <div class="lab-grid">${topics.map((t, i) => `<a class="lab-card" href="#${t.id}"><div class="card-art"><span class="card-index">LAB / 0${i + 1}</span><span class="card-chip">${t.time}</span>${miniGraph(t.id)}</div><div class="card-body"><h3>${t.title}</h3><p>${(t.id === "linear" ? laGroups : chapterModules[t.id]).map((m) => m.title).join(" · ")}</p><div class="card-bottom"><span>${chapterModules[t.id].length} 个演示 · 参数分别保存</span><span>进入实验</span></div></div></a>`).join("")}</div>
+ <div class="section-heading"><div><h2>一节课，从一个好问题开始</h2><p>建议演示路线 · 约 25 分钟</p></div></div><section class="class-path"><div class="path-icon">′</div><div class="path-copy"><h3>学习越久，进步一定越快吗？</h3><p>从函数形状出发，走向变化率，再回到学习曲线。</p></div><div class="path-steps"><span>函数图像</span>→<span>导数</span>→<span>学习曲线</span></div><a class="button" href="#guide">查看课堂路线</a></section>`;
 }
 function head(title, en, subtitle, action = "") {
   return `<div class="page-head"><div><div class="eyebrow">${en}</div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
@@ -406,7 +414,7 @@ function scaffold(id, controls, legend, steps, question, answer) {
       t.hint,
       `<button class="button" id="reset">↺ 重置实验</button>`,
     ) +
-    `<div class="lab-layout"><section class="plot-panel"><div class="plot-heading"><h2 id="plot-title">${t.title} · 交互画布</h2><div class="plot-tools"><button class="button" id="view-reset" aria-label="复位图形视图">复位</button><button class="button" id="export" aria-label="导出当前图形为 SVG">导出 SVG ↗</button></div></div><div class="plot-wrap"><div id="plot" class="jxgbox" aria-label="${t.title}交互图形"></div></div><div class="legend">${legend.map((x) => `<span>${x}</span>`).join("")}</div><div class="plot-caption" id="plot-caption">数值与曲线实时更新 · 可通过右侧控件操作 · 导出保留当前图形</div></section><aside class="control-panel"><h2 class="panel-title"><span>☷</span>实验控制台</h2>${controls}<div class="error" id="error" role="alert"></div></aside></div><div class="formula-band"><span class="label">数学表达</span><div><div id="formula" class="formula"></div><div id="formula-note" class="formula-note"></div></div></div>${notes(steps, question, answer)}<p class="source-note">图形：<a href="https://jsxgraph.org/" target="_blank" rel="noopener">JSXGraph</a> · 数值：<a href="https://mathjs.org/" target="_blank" rel="noopener">math.js</a> · ${id === "psych" ? "教学示意模型，不使用真实被试数据。" : "图形采样用于直观探索，不能代替数学证明。"}</p>`;
+    `<div class="lab-layout"><section class="plot-panel"><div class="plot-heading"><h2 id="plot-title">${t.title} · 交互画布</h2><div class="plot-tools"><button class="button" id="view-reset" aria-label="复位图形视图">复位</button><button class="button" id="export" aria-label="导出当前图形为 SVG">导出 SVG</button></div></div><div class="plot-wrap"><div id="plot" class="jxgbox" aria-label="${t.title}交互图形"></div></div><div class="legend">${legend.map((x) => `<span>${x}</span>`).join("")}</div><div class="plot-caption" id="plot-caption">数值与曲线实时更新 · 可通过右侧控件操作 · 导出保留当前图形</div></section><aside class="control-panel"><h2 class="panel-title"><span>☷</span>实验控制台</h2>${controls}<div class="error" id="error" role="alert"></div></aside></div><div class="formula-band"><span class="label">数学表达</span><div><div id="formula" class="formula"></div><div id="formula-note" class="formula-note"></div></div></div>${notes(steps, question, answer)}<p class="source-note">图形：<a href="https://jsxgraph.org/" target="_blank" rel="noopener">JSXGraph</a> · 数值：<a href="https://mathjs.org/" target="_blank" rel="noopener">math.js</a> · ${id === "psych" ? "教学示意模型，不使用真实被试数据。" : "拖动参数，比较图形与数值。"}</p>`;
   const tabs = document.createElement("nav");
   tabs.className = "chapter-tabs";
   tabs.setAttribute("aria-label", t.title + "的实验");
@@ -665,8 +673,10 @@ function exportSVG() {
     return;
   }
   const ns = "http://www.w3.org/2000/svg";
-  const width = Math.round($("#plot").clientWidth),
-    height = Math.round($("#plot").clientHeight);
+  const sourceWidth = Math.round($("#plot").clientWidth),
+    sourceHeight = Math.round($("#plot").clientHeight),
+    width = Math.max(960, sourceWidth),
+    height = Math.round((sourceHeight * width) / sourceWidth);
   const copy = document.createElementNS(ns, "svg");
   copy.setAttribute("xmlns", ns);
   copy.setAttribute("width", width);
@@ -712,7 +722,7 @@ function exportSVG() {
     }
   }
   writeLine(activeTitle(), 18);
-  writeLine(lastPlotParameters, 12);
+  for (const line of lastPlotParameters.split(/；|\r?\n/)) writeLine(line, 14);
   writeLine(formulaPlain, 13);
   writeLine(
     $(".metric-label").textContent + " = " + $("#metric").textContent,
@@ -724,6 +734,8 @@ function exportSVG() {
   graph.querySelectorAll("foreignObject").forEach((el) => {
     if (!el.childNodes.length) el.remove();
   });
+  if (!graph.hasAttribute("viewBox"))
+    graph.setAttribute("viewBox", `0 0 ${sourceWidth} ${sourceHeight}`);
   graph.setAttribute("x", "0");
   graph.setAttribute("y", cursor);
   graph.setAttribute("width", width);
@@ -738,11 +750,7 @@ function exportSVG() {
   );
   writeLine($("#formula-note").textContent, 11);
   writeLine($("#plot-caption").textContent, 11);
-  writeLine(
-    "北京语言大学 Ding Lab · 高数课程 · 课堂展示版 · JSXGraph / math.js",
-    10,
-    "#666677",
-  );
+  writeLine("北京语言大学 Ding Lab · 高数课程资源系统", 10, "#666677");
   copy.setAttribute("height", cursor + 12);
   copy.setAttribute("viewBox", `0 0 ${width} ${cursor + 12}`);
   const desc = document.createElementNS("http://www.w3.org/2000/svg", "desc");
@@ -768,7 +776,7 @@ function functionLab() {
         ["auto", "自动适配"],
         ["manual", "手动设置"],
       ],
-    )}<div id="manual-y" hidden><div class="paired-fields">${number("ymin", "y 最小值", -3, -1e12, 1e12, "any")}${number("ymax", "y 最大值", 3, -1e12, 1e12, "any")}</div></div></details><button class="button primary full" type="submit">绘制函数 ↗</button></form><div class="control-rule"></div>${range("probe", "观察点 x", 1, -5, 5, 0.01)}${metric("观察点的函数值 f(x)")}`,
+    )}<div id="manual-y" hidden><div class="paired-fields">${number("ymin", "y 最小值", -3, -1e12, 1e12, "any")}${number("ymax", "y 最大值", 3, -1e12, 1e12, "any")}</div></div></details><button class="button primary full" type="submit">绘制函数</button></form><div class="control-rule"></div>${range("probe", "观察点 x", 1, -5, 5, 0.01)}${metric("观察点的函数值 f(x)")}`,
     ["f(x)"],
     [
       "输入函数并绘制。若需观察局部细节，可手动设置纵轴范围。",
@@ -819,9 +827,7 @@ function functionLab() {
       )
         throw Error("请设置 −100 到 100 内的递增区间，宽度至少 0.000001。");
       const nextF = Calc.compileExpression($("#expression").value),
-        samples = Array.from({ length: 401 }, (_, i) =>
-          nextF(a + ((b - a) * i) / 400),
-        );
+        samples = Calc.rangeSamples(nextF, a, b);
       if (samples.filter(Number.isFinite).length < 2)
         throw Error("该区间内没有足够的实数值，请检查定义域。");
       let top, bottom;
@@ -1494,7 +1500,7 @@ function resourcePage() {
       ? list
           .map(
             (r) =>
-              `<article class="resource-card"><div class="resource-top"><div class="resource-logo">${r.symbol}</div><div><h3>${r.name}</h3><small>${r.license}</small></div><span class="resource-status">${r.status}</span></div><p>${r.desc}</p><div class="resource-use">${r.use}</div><div class="resource-meta">${r.tags.map((x) => `<span class="tag">${x}</span>`).join("")}</div><div class="resource-links"><a href="${r.url}" target="_blank" rel="noopener">GitHub ↗</a><a href="${r.docs}" target="_blank" rel="noopener">文档与示例 ↗</a><a href="${r.licenseUrl}" target="_blank" rel="noopener">许可证 ↗</a>${r.local ? `<a href="${r.local}" target="_blank" rel="noopener">本地副本</a>` : ""}</div></article>`,
+              `<article class="resource-card"><div class="resource-top"><div class="resource-logo">${r.symbol}</div><div><h3>${r.name}</h3><small>${r.license}</small></div><span class="resource-status">${r.status}</span></div><p>${r.desc}</p><div class="resource-use">${r.use}</div><div class="resource-meta">${r.tags.map((x) => `<span class="tag">${x}</span>`).join("")}</div><div class="resource-links"><a href="${r.url}" target="_blank" rel="noopener">GitHub</a><a href="${r.docs}" target="_blank" rel="noopener">文档与示例</a><a href="${r.licenseUrl}" target="_blank" rel="noopener">许可证</a>${r.local ? `<a href="${r.local}" target="_blank" rel="noopener">本地副本</a>` : ""}</div></article>`,
           )
           .join("")
       : '<div class="empty">没有匹配的资源。试试「绘图」「Python」或清空搜索。</div>';
@@ -1523,7 +1529,7 @@ function guide() {
       "A CLASSROOM BUILT FOR CURIOSITY",
       "先预测，再操作，最后用数学语言解释。",
     ) +
-    `<div class="guide-grid"><article><span class="guide-number">01 /</span><h2>一条 25 分钟的课堂路线</h2><ol><li><strong>5 分钟 · 看图提问。</strong>输入 1-exp(-0.5*x)，设置 x∈[0,10]，让学生预测进步速度。</li><li><strong>8 分钟 · 建立导数直觉。</strong>切换「导数与变化率」，缩小 h，比较平均与瞬时变化率。</li><li><strong>7 分钟 · 回到心理学。</strong>在学习曲线中改变 k、t，讨论「仍在进步」和「进步加速」。</li><li><strong>5 分钟 · 学生解释。</strong>要求用函数值、斜率和导数三个词说明观察。</li></ol><a class="button primary" href="#function">从函数图像开始 ↗</a></article><article><span class="guide-number">02 /</span><h2>适合投影的展示方式</h2><p>右上角「课堂演示」会隐藏侧栏与补充说明，放大图形和主要数值；再次点击或按 Esc 退出。需要充满屏幕时，可使用浏览器全屏功能。</p><p>实验右上角可复位视图或导出 SVG，方便插入课件。「重置实验」恢复当前主题的默认参数。参数自动保存在本机浏览器；每张图下方可展开数值表并导出 CSV。「自动演示」可以暂停和继续，手动调整参数会结束当前演示序列。切到其他浏览器页签时会暂停。</p><button class="button" id="guide-present">进入课堂演示</button></article><article><span class="guide-number">03 /</span><h2>三组值得停下来的问题</h2><ol><li><strong>极限：</strong>函数在某点没有定义，为什么还能谈论极限？用 sin(x)/x 演示。</li><li><strong>积分：</strong>定积分为 0，几何面积也一定为 0 吗？用 f(x)=x 在 [−2,2] 上演示。</li><li><strong>泰勒：</strong>提高阶数一定处处更好吗？用 ln(1+x) 比较收敛半径内外。</li></ol><a class="button" href="#taylor">打开泰勒展开 ↗</a></article><article><span class="guide-number">04 /</span><h2>使用前了解这些边界</h2><p>函数输入使用弧度制。常用对数写 log10(x)，以 2 为底写 log2(x)，自然对数写 ln(x)；log(x) 也表示自然对数。支持实数单变量表达式，不支持隐函数、复数或分段脚本。有限采样可能遗漏狭窄峰值和快速振荡，不能凭图像证明连续、可导或收敛。</p><p>离线版已内嵌图形、数学库和公式字体，单个 HTML 文件即可拷贝到其他电脑打开；也可解压多文件版后打开 index.html。外部资源链接需要联网。网站不收集学生姓名、成绩或心理测量数据。心理学案例是教学示意，未用真实数据拟合。</p><a class="button" href="#resources">查看开源来源 ↗</a></article></div><p class="source-note">Ding Lab 的高等数学课堂演示资源；并非学校官方发布平台。具体教学顺序可按任课教师大纲调整。</p>`;
+    `<div class="guide-grid"><article><span class="guide-number">01 /</span><h2>一条 25 分钟的课堂路线</h2><ol><li><strong>5 分钟 · 看图提问。</strong>输入 1-exp(-0.5*x)，设置 x∈[0,10]，让学生预测进步速度。</li><li><strong>8 分钟 · 建立导数直觉。</strong>切换「导数与变化率」，缩小 h，比较平均与瞬时变化率。</li><li><strong>7 分钟 · 回到心理学。</strong>在学习曲线中改变 k、t，讨论「仍在进步」和「进步加速」。</li><li><strong>5 分钟 · 学生解释。</strong>要求用函数值、斜率和导数三个词说明观察。</li></ol><a class="button primary" href="#function">从函数图像开始</a></article><article><span class="guide-number">02 /</span><h2>适合投影的展示方式</h2><p>右上角「课堂演示」会隐藏侧栏与补充说明，放大图形和主要数值；再次点击或按 Esc 退出。需要充满屏幕时，可使用浏览器全屏功能。</p><p>实验右上角可复位视图或导出 SVG，方便插入课件。「重置实验」恢复当前主题的默认参数。参数自动保存在本机浏览器；每张图下方可展开数值表并导出 CSV。「自动演示」可以暂停和继续，手动调整参数会结束当前演示序列。切到其他浏览器页签时会暂停。</p><button class="button" id="guide-present">进入课堂演示</button></article><article><span class="guide-number">03 /</span><h2>三组值得停下来的问题</h2><ol><li><strong>极限：</strong>函数在某点没有定义，为什么还能谈论极限？用 sin(x)/x 演示。</li><li><strong>积分：</strong>定积分为 0，几何面积也一定为 0 吗？用 f(x)=x 在 [−2,2] 上演示。</li><li><strong>泰勒：</strong>提高阶数一定处处更好吗？用 ln(1+x) 比较收敛半径内外。</li></ol><a class="button" href="#taylor">打开泰勒展开</a></article><article><span class="guide-number">04 /</span><h2>输入、离线与资料</h2><p>函数输入使用弧度制。常用对数写 log10(x)，以 2 为底写 log2(x)，自然对数写 ln(x)；log(x) 也表示自然对数。支持实数单变量表达式。缩小横轴区间可以观察局部变化，纵轴也可切换为手动范围。</p><p>离线版已内嵌图形、数学库和公式字体，单个 HTML 文件即可拷贝到其他电脑打开；也可解压多文件版后打开 index.html。外部资源链接需要联网。“保存设置”可导出当前实验参数，在另一台电脑用“载入设置”继续演示。心理学案例使用可调节的教学模型。</p><a class="button" href="#resources">查看开源来源</a></article></div><p class="source-note">北京语言大学 Ding Lab · 按课程进度选择主题，用图形和数值组织课堂讨论。</p>`;
   $("#guide-present").onclick = () => {
     location.hash = "derivative";
     setPresentation(true);
@@ -1602,7 +1608,7 @@ function guide() {
     examples
       .map(
         (example, i) =>
-          `<article><span class="eyebrow">EXAMPLE / 0${i + 1}</span><h3>${example.title}</h3><p>${example.detail}</p><button class="button" data-example="${i}">载入示例 ↗</button></article>`,
+          `<article><span class="eyebrow">EXAMPLE / 0${i + 1}</span><h3>${example.title}</h3><p>${example.detail}</p><button class="button" data-example="${i}">载入示例</button></article>`,
       )
       .join("") +
     "</div>";
@@ -1610,7 +1616,7 @@ function guide() {
   const downloads = document.createElement("section");
   downloads.className = "document-downloads";
   downloads.innerHTML =
-    '<div><h2>把说明带到课堂</h2><p>版本 2.2.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书 ↓</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档 ↓</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南 ↓</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载 ↗</a>';
+    '<div><h2>把说明带到课堂</h2><p>版本 2.3.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载</a>';
   $("#main").append(downloads);
   $$("[data-example]").forEach((button) => {
     button.onclick = () => {
@@ -1627,9 +1633,9 @@ function setPresentation(on) {
   $("#present").setAttribute("aria-pressed", on);
   requestAnimationFrame(() => {
     const plot = $("#plot");
-    if (["trig", "linear"].includes(current) && renderPlot) renderPlot();
     if (board && plot)
       board.resizeContainer(plot.clientWidth, plot.clientHeight, true);
+    if (needsAspectRedraw() && renderPlot) renderPlot();
   });
 }
 function route(reset = false) {
@@ -1682,6 +1688,7 @@ function route(reset = false) {
         }[current];
   $("#main").classList.toggle("linear-active", current === "linear");
   renderer();
+  classroomRouteTools();
   controlBaseline = JSON.stringify(controlSnapshot());
   if (!reset) window.scrollTo(0, 0);
 }
@@ -1692,6 +1699,7 @@ $("#menu").onclick = () => {
 $("#present").onclick = () =>
   setPresentation(!document.body.classList.contains("presentation"));
 document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === "Escape") {
     setPresentation(false);
     closeMenu();
@@ -1735,15 +1743,22 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("beforeunload", saveControls);
 installTrig();
 installLinear();
+installClassroom();
 window.addEventListener("hashchange", () => route());
 if (!window.JXG || !window.math || !window.Calc || !window.ClassroomPlot) {
   $("#main").innerHTML =
     '<div class="notice">数学组件未能加载。请确认 vendor 文件夹与 index.html 保持在一起，并刷新页面。</div>';
 } else route();
 
+function needsAspectRedraw() {
+  return (
+    ["trig", "linear"].includes(current) ||
+    (current === "function" && currentModule === "inverse")
+  );
+}
 let trigResizeFrame;
 window.addEventListener("resize", () => {
-  if (!["trig", "linear"].includes(current) || !renderPlot) return;
+  if (!needsAspectRedraw() || !renderPlot) return;
   cancelAnimationFrame(trigResizeFrame);
   trigResizeFrame = requestAnimationFrame(() => renderPlot && renderPlot());
 });

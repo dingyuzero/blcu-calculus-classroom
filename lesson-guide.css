@@ -1,0 +1,80 @@
+.lesson-actions {
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e7e0ef;
+}
+.lesson-actions > p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #494151;
+}
+.lesson-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lesson-presets .button {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.5;
+  min-height: 40px;
+  padding: 9px 12px;
+  background: #f3edf9;
+  border-color: #dacde9;
+  color: #65448a;
+}
+.lesson-feedback {
+  padding: 17px 22px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.85;
+  color: #334b49;
+  background: #edf7f3;
+  border-left: 4px solid #428d80;
+}
+.lesson-feedback[hidden] {
+  display: none;
+}
+.lesson-active #plot-caption:empty {
+  display: none;
+}
+.lesson-active .plot-heading h2 {
+  display: none;
+}
+.lesson-active .plot-heading {
+  justify-content: flex-end;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.lesson-active .page-head p {
+  font-size: 18px;
+  color: #554666;
+}
+.lesson-active .data-panel summary {
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .lesson-feedback {
+    padding: 14px 16px;
+    font-size: 16px;
+  }
+  .lesson-active .page-head p {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 900px) {
+  .lesson-active .plot-panel {
+    order: 0;
+  }
+  .lesson-active .control-panel {
+    order: 1;
+  }
+}
+.sequence-legend span:first-child::before {
+  background: #d88d51;
+}
+.sequence-legend span:nth-child(2)::before {
+  background: #389c96;
+}

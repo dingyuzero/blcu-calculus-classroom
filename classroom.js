@@ -210,7 +210,7 @@ function installClassroom() {
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (
-      !dialog.open &&
+      !document.querySelector("dialog[open]") &&
       !e.target.closest("input,select,textarea,[contenteditable]") &&
       (e.key === "/" ||
         ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"))

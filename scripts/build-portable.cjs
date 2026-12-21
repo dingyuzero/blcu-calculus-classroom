@@ -55,7 +55,14 @@ files["THIRD_PARTY_NOTICES.md"] = fs.readFileSync(
   path.join(root, "THIRD_PARTY_NOTICES.md"),
   "utf8",
 );
+const books = {};
+for (const file of ["teacher.pdf","student.pdf"]) {
+  const relative = "books/" + file;
+  books[relative] = fs.readFileSync(path.join(dist, relative)).toString("base64");
+}
 const bootstrap =
+  "const portableBooks=" + JSON.stringify(books) +
+  '; document.addEventListener("click",function(e){const a=e.target.closest("a[href]");if(!a)return;const ref=a.getAttribute("href");if(!Object.hasOwn(portableBooks,ref))return;e.preventDefault();const data=Uint8Array.from(atob(portableBooks[ref]),c=>c.charCodeAt(0));downloadArtifact(new Blob([data],{type:"application/pdf"}),ref.endsWith("teacher.pdf")?"高数与线代-教师教案.pdf":"高数与线代-学生自学手册.pdf","已导出 PDF");},true);'+
   "const portableFiles=" +
   JSON.stringify(files).replace(/</g, "\\u003c") +
   '; document.addEventListener("click",function(e){const a=e.target.closest("a[href]");if(!a)return;const key=decodeURIComponent(a.getAttribute("href"));if(!(key in portableFiles))return;e.preventDefault();e.stopPropagation();downloadArtifact(new Blob([portableFiles[key]],{type:"text/plain;charset=utf-8"}),a.download||key.split("/").pop(),"已从单文件版导出文档");},true);';
@@ -82,7 +89,7 @@ console.log(
   JSON.stringify({
     output: out,
     bytes: Buffer.byteLength(html),
-    embeddedDocuments: Object.keys(files).length,
+    embeddedDocuments: Object.keys(files).length + Object.keys(books).length,
     externalRuntimeReferences: external.length,
   }),
 );

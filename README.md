@@ -1,6 +1,11 @@
 # 北京语言大学 Ding Lab · 高数课程资源系统
 
-版本 2.5.0 · 2026-12-03。
+版本 2.6.0 · 2026-12-21。
+
+[学习路线与讲义](https://dingyuzero.github.io/blcu-calculus-classroom/#study)按高数 7 个单元、线代 6 章编排，可按实验号进入任一课。两册 PDF 的 45 个课号与网页练习一致。
+
+- [教师教案 · 66 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/teacher.pdf)含课时安排、板书推导、课堂追问、易错点和评分依据。
+- [学生自学手册 · 84 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/student.pdf)含读图、操作、演算空间和后置解答。
 
 面向课堂理解的数学演示网站，共八个主题、45 个演示。每页从一个具体问题开始，提供可以直接比较的操作，并用当前图形和数值解释变化。教师可以先让学生预测，再点击比较按钮，随后改动参数、输入自己的函数或矩阵继续验证。
 

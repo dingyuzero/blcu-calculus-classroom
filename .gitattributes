@@ -2,3 +2,4 @@
 /dist/vendor/** -text
 *.png binary
 *.zip binary
+*.pdf binary

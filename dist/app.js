@@ -379,7 +379,7 @@ function miniGraph(id, hero = false) {
 }
 function home() {
   $("#main").innerHTML =
-    `<section class="hero"><div class="hero-text"><div class="eyebrow">A LITTLE EXPLORATION. A DEEPER UNDERSTANDING.</div><h1>让抽象的数学，<br>变得<em>直观。</em></h1><p>从函数的一条曲线，到理解心理学的一种方式。<br>在观察、操作与讨论中，发现高等数学的意义。</p><a class="button primary" href="#function">开始探索 <span>↗</span></a> <a class="button" href="#guide">课堂使用指南</a></div><div class="hero-art">${miniGraph("taylor", true)}<span class="hero-formula">f(x) ≈ ∑ aₙ(x − a)ⁿ</span><span class="hero-tag">用多项式，一步步接近真实</span></div></section>
+    `<section class="hero"><div class="hero-text"><div class="eyebrow">A LITTLE EXPLORATION. A DEEPER UNDERSTANDING.</div><h1>让抽象的数学，<br>变得<em>直观。</em></h1><p>从曲线的斜率到矩阵的变换，先预测，再动手。<br>45 个实验配有例题推导、独立练习和两册讲义。</p><a class="button primary" href="#study">学习路线与讲义 <span>↗</span></a> <a class="button" href="#guide">课堂使用指南</a></div><div class="hero-art">${miniGraph("taylor", true)}<span class="hero-formula">f(x) ≈ ∑ aₙ(x − a)ⁿ</span><span class="hero-tag">用多项式，一步步接近真实</span></div></section>
  <div class="intro-strip"><span><strong>08</strong>课程主题</span><span><strong>45</strong>交互演示</span><span><strong>07</strong>开源项目</span><span class="strip-note">无需安装 · 即开即用 · 支持课堂投影</span></div>
  <section class="trig-home-banner"><div><span class="eyebrow">TRIGONOMETRY</span><h2>从一个角，认识六种三角函数</h2><p>单位圆、同步曲线、反函数与切线：把 sin、cos、tan、cot、sec、csc 连起来。</p></div><a class="button primary" href="#trig">进入三角函数板块</a></section>
  <section class="trig-home-banner linear-home-banner"><div><span class="eyebrow">LINEAR ALGEBRA</span><h2>让矩阵运算，看得见过程</h2><p>同济《工程数学·线性代数》六章 · 20 个实验。计算 2～5 阶行列式，逐步消元，观察特征方向与坐标变换。</p></div><a class="button primary" href="#linear">进入线性代数实验室</a></section>
@@ -1645,7 +1645,7 @@ function guide() {
   const downloads = document.createElement("section");
   downloads.className = "document-downloads";
   downloads.innerHTML =
-    '<div><h2>把说明带到课堂</h2><p>版本 2.5.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书</a><a class="button" href="docs/演示教学设计.md" download>45 个演示的教学设计</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载</a>';
+    '<div><h2>把说明带到课堂</h2><p>版本 2.6.0 · Markdown 文档可离线保存、编辑和交接。</p></div><a class="button" href="docs/使用说明.md" download="高数网站-使用说明书.md">下载使用说明书</a><a class="button" href="docs/演示教学设计.md" download>45 个演示的教学设计</a><a class="button" href="docs/线性代数学习说明.md" download>线性代数学习说明</a><a class="button" href="docs/开发交接.md" download="高数网站-开发交接文档.md">下载开发交接文档</a><a class="button" href="docs/公开与离线部署.md" download>公开与离线部署指南</a><a class="button" href="https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest" target="_blank" rel="noopener">单文件版下载</a>';
   $("#main").append(downloads);
   $$("[data-example]").forEach((button) => {
     button.onclick = () => {
@@ -1668,6 +1668,7 @@ function setPresentation(on) {
   });
 }
 function route(reset = false) {
+  const step = reset ? Study.currentStep() : -1;
   if (!reset) saveControls();
   const [id = "home", moduleId = "main"] = (
     location.hash.slice(1) || "home"
@@ -1679,7 +1680,7 @@ function route(reset = false) {
     board = null;
   }
   renderPlot = null;
-  current = ["home", "resources", "guide", ...topics.map((x) => x.id)].includes(
+  current = ["home", "resources", "guide", "study", ...topics.map((x) => x.id)].includes(
     id,
   )
     ? id
@@ -1694,7 +1695,7 @@ function route(reset = false) {
   });
   $("#breadcrumb").textContent =
     topics.find((x) => x.id === current)?.title ||
-    { home: "课程总览", resources: "开源资源库", guide: "课堂使用指南" }[
+    { home: "课程总览", study: "学习路线与讲义", resources: "开源资源库", guide: "课堂使用指南" }[
       current
     ];
   closeMenu();
@@ -1704,6 +1705,7 @@ function route(reset = false) {
       ? chapterModules[current].find((m) => m.id === currentModule).render
       : {
           home,
+          study: Study.dashboard,
           resources: resourcePage,
           guide,
           function: functionLab,
@@ -1719,6 +1721,7 @@ function route(reset = false) {
   $("#main").classList.toggle("linear-active", current === "linear");
   renderer();
   classroomRouteTools();
+  Study.mount(step);
   controlBaseline = JSON.stringify(controlSnapshot());
   if (!reset) window.scrollTo(0, 0);
 }
@@ -1731,13 +1734,14 @@ $("#present").onclick = () =>
 document.addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.key === "Escape") {
+    if (document.querySelector("dialog[open]")) return;
     setPresentation(false);
     closeMenu();
     stopAnimation(true);
   }
   if (
     e.code === "Space" &&
-    !e.target.closest("input,select,textarea,button,a,[contenteditable] ") &&
+    !e.target.closest("input,select,textarea,button,a,summary,dialog,[contenteditable]") &&
     $("#animate")
   ) {
     e.preventDefault();

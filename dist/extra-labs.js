@@ -126,7 +126,7 @@ function transformLab() {
     const u = 1,
       mappedX = u / B + h,
       mappedY = A * f(u) + v;
-    point(u, f(u), orange, true, "原点 P");
+    point(u, f(u), orange, true, "原图 P");
     point(mappedX, mappedY, purple, false, "变换后 P′");
     segment([u, f(u)], [mappedX, mappedY], teal);
     LessonGuide.say(

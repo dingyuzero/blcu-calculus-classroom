@@ -5,45 +5,49 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="北京语言大学 Ding Lab · 高数课程资源系统：线性代数六章交互实验、六种三角函数及反函数、函数绘图、极限、导数、定积分、泰勒展开和心理学应用的交互课堂。"
+      content="北京语言大学 Ding Lab · 高数课程资源系统：线性代数六章交互实验、六种三角函数及反函数、函数绘图、极限、导数、定积分、泰勒展开、傅里叶变换和心理学应用的交互课堂。"
     />
     <meta name="theme-color" content="#6c56c5" />
     <title>北京语言大学 Ding Lab · 高数课程资源系统</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/jsxgraph.css" />
     <link rel="stylesheet" href="vendor/katex.min.css" />
-    <link rel="stylesheet" href="styles.css?v=2.6.0" />
+    <link rel="stylesheet" href="styles.css?v=2.7.0" />
     <script defer src="vendor/math.js"></script>
     <script defer src="vendor/jsxgraphcore.js"></script>
     <script defer src="vendor/katex.min.js"></script>
-    <script defer src="math-core.js?v=2.6.0"></script>
-    <script defer src="math-extra.js?v=2.6.0"></script>
-    <script defer src="plot-engine.js?v=2.6.0"></script>
-    <script defer src="lesson-guide.js?v=2.6.0"></script>
-    <script defer src="calculus-lessons.js?v=2.6.0"></script>
-    <script defer src="extra-labs.js?v=2.6.0"></script>
-    <script defer src="trig-core.js?v=2.6.0"></script>
-    <script defer src="trig-labs.js?v=2.6.0"></script>
-    <link rel="stylesheet" href="linear.css?v=2.6.0" />
-    <script defer src="linear-core.js?v=2.6.0"></script>
-    <script defer src="linear-inputs.js?v=2.6.0"></script>
-    <script defer src="linear-advanced.js?v=2.6.0"></script>
-    <script defer src="linear-basic-teaching.js?v=2.6.0"></script>
-    <link rel="stylesheet" href="linear-basic-teaching.css?v=2.6.0" />
-    <link rel="stylesheet" href="linear-advanced-teaching.css?v=2.6.0" />
-    <script defer src="linear-labs.js?v=2.6.0"></script>
-    <link rel="stylesheet" href="linear-inputs.css?v=2.6.0" />
-    <link rel="stylesheet" href="classroom.css?v=2.6.0" />
-    <script defer src="classroom.js?v=2.6.0"></script>
-    <script defer src="permutation-lab.js?v=2.6.0"></script>
-    <link rel="stylesheet" href="permutation-lab.css?v=2.6.0" />
-    <link rel="stylesheet" href="teaching.css?v=2.6.0" />
-    <link rel="stylesheet" href="trig-teaching.css?v=2.6.0" />
-    <link rel="stylesheet" href="lesson-guide.css?v=2.6.0" />
-    <link rel="stylesheet" href="study.css?v=2.6.0" />
-    <script defer src="lessons.js?v=2.6.0"></script>
-    <script defer src="study.js?v=2.6.0"></script>
-    <script defer src="app.js?v=2.6.0"></script>
+    <script defer src="math-core.js?v=2.7.0"></script>
+    <script defer src="math-extra.js?v=2.7.0"></script>
+    <script defer src="plot-engine.js?v=2.7.0"></script>
+    <script defer src="lesson-guide.js?v=2.7.0"></script>
+    <script defer src="calculus-lessons.js?v=2.7.0"></script>
+    <script defer src="extra-labs.js?v=2.7.0"></script>
+    <script defer src="trig-core.js?v=2.7.0"></script>
+    <script defer src="trig-labs.js?v=2.7.0"></script>
+    <link rel="stylesheet" href="linear.css?v=2.7.0" />
+    <script defer src="linear-core.js?v=2.7.0"></script>
+    <script defer src="linear-inputs.js?v=2.7.0"></script>
+    <script defer src="linear-advanced.js?v=2.7.0"></script>
+    <script defer src="linear-basic-teaching.js?v=2.7.0"></script>
+    <link rel="stylesheet" href="linear-basic-teaching.css?v=2.7.0" />
+    <link rel="stylesheet" href="linear-advanced-teaching.css?v=2.7.0" />
+    <script defer src="linear-labs.js?v=2.7.0"></script>
+    <link rel="stylesheet" href="linear-inputs.css?v=2.7.0" />
+    <link rel="stylesheet" href="classroom.css?v=2.7.0" />
+    <script defer src="classroom.js?v=2.7.0"></script>
+    <script defer src="permutation-lab.js?v=2.7.0"></script>
+    <link rel="stylesheet" href="permutation-lab.css?v=2.7.0" />
+    <link rel="stylesheet" href="teaching.css?v=2.7.0" />
+    <link rel="stylesheet" href="trig-teaching.css?v=2.7.0" />
+    <link rel="stylesheet" href="lesson-guide.css?v=2.7.0" />
+    <link rel="stylesheet" href="study.css?v=2.7.0" />
+    <script defer src="lessons.js?v=2.7.0"></script>
+    <script defer src="study.js?v=2.7.0"></script>
+    <link rel="stylesheet" href="fourier.css?v=2.7.0" />
+    <script defer src="fourier-core.js?v=2.7.0"></script>
+    <script defer src="fourier-window.js?v=2.7.0"></script>
+    <script defer src="fourier-labs.js?v=2.7.0"></script>
+    <script defer src="app.js?v=2.7.0"></script>
   </head>
   <body>
     <a class="skip" href="#main">跳到主要内容</a>
@@ -83,6 +87,9 @@
         >
         <a href="#psych" data-nav="psych"
           ><i>ψ</i>数学与心理学<span class="nav-num">08</span></a
+        >
+        <a href="#fourier" data-nav="fourier"
+          ><i>∿</i>傅里叶变换<span class="nav-num">09</span></a
         >
         <div class="nav-separator"></div>
         <a href="#resources" data-nav="resources"

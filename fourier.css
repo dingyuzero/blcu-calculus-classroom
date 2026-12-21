@@ -1,0 +1,40 @@
+.ft-active .ft-plot {width:100%;min-height:421px;overflow:hidden;touch-action:pan-y}
+.ft-plot svg {display:block;max-width:100%;height:auto}
+.ft-active .plot-panel {align-self:start}
+.ft-active .plot-wrap {padding:12px 14px 0}
+.ft-active .legend {padding:3px 18px 11px;font-size:14px;color:#485068}
+.ft-active .legend span:before {background:#6445b0}
+.ft-active .legend span:nth-child(2):before {background:#ba5723}
+.ft-active .legend span:nth-child(3):before {background:#08796f}
+.ft-active [hidden] {display:none!important}
+.ft-active .plot-caption,.ft-active .metric-detail {font-size:15px;line-height:1.65;color:#495377}
+.ft-active .field-top,.ft-active .metric-label,.ft-active .field select {font-size:1rem}
+.ft-active .control-panel {align-self:start}
+.ft-fixed {margin:0 0 16px;line-height:1.7;font-size:1rem;color:#414867}
+.ft-player,.ft-help {margin-top:18px}
+.ft-help {background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px 20px;line-height:1.8;font-size:1rem}
+.ft-help summary {font-weight:650;color:#574499;cursor:pointer}
+.ft-help p {max-width:85ch;margin:.9em 0}
+.ft-player>div,.ft-scan {display:flex;flex-wrap:wrap;gap:7px}
+.ft-player .button,.ft-scan .button {font-size:15px;min-height:40px;padding:8px 12px}
+.ft-player [aria-pressed=true] {background:#e3f4f0;color:#07675f}
+.ft-player p {font-size:.9rem;margin:10px 0;color:#56637c}
+#ft-readings>div,.ft-band {width:100%;display:flex;gap:7px;align-items:center;justify-content:space-between;font-size:.93rem}
+#ft-readings>div {padding:9px 0;border-bottom:1px solid #e8e9ef}
+.ft-band {padding:10px;margin:0 0 10px;color:#545d70;background:#f6f7fa;border:1px dashed #adb5c9;border-radius:10px}
+.ft-band[aria-pressed=true] {background:#e7f6f0;color:#08665f;border:1px solid #a3d5cd}
+.ft-band+.field {margin-top:18px}
+.ft-active .formula-band .formula {overflow-x:auto}
+.ft-active .lesson-presets .button {padding:7px 11px}
+.ft-active .lesson-actions {padding:14px 18px}
+.ft-active .plot-heading {padding:6px 16px}
+.ft-active .plot-tools .button {font-size:14px}
+@media(max-width:600px) {
+ .ft-active .plot-wrap {padding:8px 8px 0}
+ .ft-active .lesson-actions {padding:12px}
+ .ft-active .lesson-presets {gap:6px}
+ .ft-active .lesson-presets .button {font-size:14px}
+ .ft-active .legend {gap:9px;padding:3px 12px 12px}
+ .ft-active .plot-heading {padding:6px 10px}
+ .ft-active .formula .katex {font-size:1em}
+}

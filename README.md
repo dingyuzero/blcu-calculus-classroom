@@ -1,13 +1,15 @@
 # 北京语言大学 Ding Lab · 高数课程资源系统
 
-版本 2.6.0 · 2026-12-21。
+版本 2.7.0 · 2026-12-21。
 
-[学习路线与讲义](https://dingyuzero.github.io/blcu-calculus-classroom/#study)按高数 7 个单元、线代 6 章编排，可按实验号进入任一课。两册 PDF 的 45 个课号与网页练习一致。
+[学习路线与讲义](https://dingyuzero.github.io/blcu-calculus-classroom/#study)按高数 8 个单元、线代 6 章编排，可按实验号进入任一课。两册 PDF 的 48 个课号与网页练习一致。
 
-- [教师教案 · 66 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/teacher.pdf)含课时安排、板书推导、课堂追问、易错点和评分依据。
-- [学生自学手册 · 84 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/student.pdf)含读图、操作、演算空间和后置解答。
+[傅里叶变换实验](https://dingyuzero.github.io/blcu-calculus-classroom/#fourier)对应两册第 63–66 页。先对比加波、相移和同频相消，再点击连续频谱试探频率，最后点选谱线重建信号。试听把每个频率乘 55，保留振幅比例和相位。图形和数据使用原始频率。
 
-面向课堂理解的数学演示网站，共八个主题、45 个演示。每页从一个具体问题开始，提供可以直接比较的操作，并用当前图形和数值解释变化。教师可以先让学生预测，再点击比较按钮，随后改动参数、输入自己的函数或矩阵继续验证。
+- [教师教案 · 70 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/teacher.pdf)含课时安排、板书推导、课堂追问、易错点和评分依据。
+- [学生自学手册 · 89 页](https://dingyuzero.github.io/blcu-calculus-classroom/books/student.pdf)含读图、操作、演算空间和后置解答。
+
+面向课堂理解的数学演示网站，共九个主题、48 个演示。每页从一个具体问题开始，提供可以直接比较的操作，并用当前图形和数值解释变化。教师可以先让学生预测，再点击比较按钮，随后改动参数、输入自己的函数或矩阵继续验证。
 
 例如，交换行列式的两列，看原图与新图如何改变方向；点击矩阵乘积的一格，追踪对应行列的乘加；沿核方向移动输入，检查输出为何不变。微积分实验跟踪变换前后的同一个点、割线的变化三角形、积分新增面积和逐点余项界；三角函数实验比较成对函数、真实平移和反函数坐标交换。
 
@@ -15,7 +17,7 @@
 - [源码仓库](https://github.com/dingyuzero/blcu-calculus-classroom)
 - [单 HTML 离线版与交付包](https://github.com/dingyuzero/blcu-calculus-classroom/releases/latest)
 - [使用说明书](docs/使用说明.md)
-- [45 页演示教学设计](docs/演示教学设计.md)
+- [48 页演示教学设计](docs/演示教学设计.md)
 - [三角函数学习说明](docs/三角函数学习说明.md)
 - [线性代数学习说明与教材对应](docs/线性代数学习说明.md)
 - [开发交接文档](docs/开发交接.md)

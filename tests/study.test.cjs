@@ -8,12 +8,12 @@ const read = name => fs.readFileSync(path.join(__dirname, "../dist", name), "utf
 const { Lessons, Units } = vm.runInNewContext(read("lessons.js")+"\n;({Lessons,Units})");
 const routes = new Set(Array.from(read("classroom.js").matchAll(/^    "([a-z-]+\/[a-z-]+)":/gm),
   m=>m[1].replace(/\/main$/,"")));
-test("45 unique lesson routes agree with the experiment finder and 13 units",()=>{
-  assert.equal(routes.size,45);
-  assert.equal(Lessons.length,45);
-  assert.equal(Units.length,13);
+test("48 unique lesson routes agree with the experiment finder and 14 units",()=>{
+  assert.equal(routes.size,48);
+  assert.equal(Lessons.length,48);
+  assert.equal(Units.length,14);
   assert.deepEqual(new Set(Lessons.map(x=>x.route)), routes);
-  assert.deepEqual(Array.from(Units,(_,i)=>Lessons.filter(r=>r.unit===i+1).length),[3,7,3,3,3,3,3,3,4,2,3,5,3]);
+  assert.deepEqual(Array.from(Units,(_,i)=>Lessons.filter(r=>r.unit===i+1).length),[3,7,3,3,3,3,3,3,4,2,3,5,3,3]);
 });
 for (const r of Lessons) test("Learning sequence: "+r.route,()=>{
   for (const key of ["title","prompt","goal","board","derivation","ask","answer","mistake","practice","solution"]) {
@@ -40,9 +40,9 @@ test("Study route renders only selected units and links both books",()=>{
     return els[".study-list"].innerHTML.match(/<a href=/g)?.length||0;
   };
   assert.equal(filter("线性代数"),20);
-  assert.equal(filter("高等数学"),25);
+  assert.equal(filter("高等数学"),28);
   assert.equal(filter("待复习"),1);
-  assert.equal(filter("全部"),45);
+  assert.equal(filter("全部"),48);
   for(const file of ["books/student.pdf","books/teacher.pdf"]){
     assert.ok(els["#main"].innerHTML.includes(file));
     assert.equal(read(file).slice(0,5),"%PDF-");

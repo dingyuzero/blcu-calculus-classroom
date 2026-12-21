@@ -73,6 +73,9 @@
 
 function classroomCatalog() {
   const keywords = {
+    "fourier/main": "傅里叶 Fourier DFT 离散变换 时域 频域 振幅 相位 频谱 采样 声音",
+    "fourier/projection": "傅里叶变换 Fourier 积分 投影 频率匹配 频谱泄漏 矩形窗 频率分辨率",
+    "fourier/rebuild": "傅里叶 Fourier 逆变换 选频 滤波 重建 波形 低通 声音 IDFT",
     "function/main": "画图 绘图 函数 log10 log2 对数 指数 sin cos tan",
     "function/transform": "变换 翻折 平移 伸缩 振幅 周期",
     "function/inverse": "逆函数 对称 定义域 值域",

@@ -1,5 +1,6 @@
 from content import units
 from panels import draw_panel,CAPTIONS,ANSWERS
+from fourier_panel import draw_fourier,QUESTION,ANSWER
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor as col
 from reportlab.pdfbase import pdfmetrics as fm
@@ -18,8 +19,16 @@ HERE=Path(__file__).resolve().parent
 D=HERE.parents[1]/'dist'
 data=(D/'lessons.js').read_text('utf8')
 rows=json.loads(data.split('const Lessons = ',1)[1].strip().removesuffix(';'))
-unitcount=[sum(row['unit']==k for row in rows) for k in range(1,14)]
-assert len(rows)==45 and len(units)==13
+unitcount=[sum(row['unit']==k for row in rows) for k in range(1,len(units)+1)]
+assert len(rows)==48 and len(units)==14
+FOURIER=14
+CAPTIONS={**CAPTIONS,FOURIER:QUESTION}
+ANSWERS={**ANSWERS,FOURIER:ANSWER}
+# Append the new unit to keep the original lab numbers and printed lesson pages intact.
+subjects=[(*range(1,8),FOURIER),tuple(range(8,14))]
+exam_start=5+len(units)+len(rows)
+answer_start=exam_start+2
+unitkey_start=answer_start+(len(rows)+2)//3
 out=HERE.parents[1]/'release'/'pdf'
 out.mkdir(exist_ok=True,parents=True)
 url="https://dingyuzero.github.io/blcu-calculus-classroom/#"
@@ -86,10 +95,13 @@ def qr(x,y,size,link):
  go(x,y,size,size,link)
 def code(k):return str(k).zfill(2)
 def unitpage(k):return 4+k+sum(unitcount[:k-1])
-def kname(k):return ('高数 '+code(k) if k<8 else '线代 '+code(k-7))
+def kname(k):
+ for label,keys in zip(('高数','线代'),subjects):
+  if k in keys:return label+' '+code(keys.index(k)+1)
 def lessonpage(n):return 4+n+rows[n-1]['unit']
-def answerpage(n):return 65+(n-1)//3
-def unitkey(k):return 80+(k-1)//5
+def answerpage(n):return answer_start+(n-1)//3
+def unitkey(k):return unitkey_start+(k-1)//5
+def scorepage(i):return (answer_start if teacher else unitkey(len(units))+1)+i
 def start(ref,label,sub='',level=0,front=False):
  global pn
  pn+=1
@@ -142,11 +154,11 @@ def cover():
   c.setFillColor(col(ink));c.circle(x,H-y,3.5,fill=1,stroke=0)
  txt(72,385,'曲线与切线',11,vio,True)
  txt(404,383,'矩阵与面积',11,teal,True)
- txt(72,646,'13 个单元     /     45 个实验     /     2 套综合任务',13,ink,True)
+ txt(72,646,'14 个单元     /     48 个实验     /     2 套综合任务',13,ink,True)
  rule(46,674,548)
  txt(47,711,'打开学习路线  ↗',13,accent,True);go(44,690,155,30,url+'study')
  txt(47,736,url+'study',10,mut);go(46,718,362,24,url+'study')
- txt(47,783,'交互课堂   2.6      ·      '+('教学设计与课堂评价' if teacher else '读图、演算与自我检查'),10,mut)
+ txt(47,783,'交互课堂   2.7      ·      '+('教学设计与课堂评价' if teacher else '读图、演算与自我检查'),10,mut)
  qr(459,685,92,url+'study')
  end()
 def toc():
@@ -157,19 +169,19 @@ def toc():
   xx=47+255*j;rect(xx,143,245,40,tint,7);txt(xx+13,168,left,12,accent,True);txt(xx+226,168,right,11,accent,True,'r');go(xx,143,245,40,dest)
  for i,xx in enumerate((47,305)):
   txt(xx,222,('高等数学','线性代数')[i],16,ink,True)
-  txt(xx+241,222,('25 课','20 课')[i],11,mut,False,'r')
-  for j,k in enumerate(range(1,8) if not i else range(8,14)):
-   yy=248+j*52
+  txt(xx+241,222,str(sum(unitcount[k-1] for k in subjects[i]))+' 课',11,mut,False,'r')
+  for j,k in enumerate(subjects[i]):
+   yy=248+j*46
    rule(xx,yy-9,xx+241)
    txt(xx,yy+9,units[k-1][0],12.3,ink,True)
    first=sum(unitcount[:k-1])+1
    txt(xx,yy+29,'实验 '+code(first)+' — '+code(first+unitcount[k-1]-1),9.9,mut)
    txt(xx+241,yy+16,code(unitpage(k)),12,accent,True,'r')
-   go(xx,yy-7,241,49,'u'+str(k))
+   go(xx,yy-7,241,44,'u'+str(k))
  section(636,'综合任务与核对')
- pairs=[('高数综合任务',63,'x0'),('线代综合任务',64,'x1')]
- if not teacher:pairs.extend([('45 课参考解答',65,'a1'),('单元读图与练习解答',80,'ua1')])
- pairs+=[('高数综合任务评分',65 if teacher else 83,'xa0'),('线代综合任务评分',66 if teacher else 84,'xa1')]
+ pairs=[('高数综合任务',exam_start,'x0'),('线代综合任务',exam_start+1,'x1')]
+ if not teacher:pairs.extend([('48 课参考解答',answer_start,'a1'),('单元读图与练习解答',unitkey_start,'ua1')])
+ pairs+=[('高数综合任务评分',scorepage(0),'xa0'),('线代综合任务评分',scorepage(1),'xa1')]
  for i,(s,n,link) in enumerate(pairs):
   x=47+(i%2)*258;y=668+i//2*36
   txt(x,y,s,11.5);txt(x+241,y,code(n),11,accent,True,'r')
@@ -179,7 +191,7 @@ def toc():
 def guide():
  start("guide","使用方法","使用方法")
  txt(47,93,"怎样组织一堂实验课" if teacher else "怎样学完一个实验",23,ink,True)
- para(47,126,"高数按函数、三角、极限、导数、积分、泰勒与心理学应用推进。线代按同济《工程数学·线性代数》六章编排。两部分可独立开课。",500,11.5,19,mut)
+ para(47,126,"高数从函数、三角和微积分讲到泰勒展开、心理学应用与傅里叶变换。线代按同济《工程数学·线性代数》六章编排。学完积分后即可选学第 46–48 课。",500,11.5,19,mut)
  blocks=[
   ("课前准备","打开“学习路线与讲义”，用课号定位。先点“保存设置”留一份自己的参数，再点“重置实验”回到例题。投影可开启右上方“课堂演示”。"),
   ("0–5 分钟   收集预测","点“先预测”中的“投影提问”，只展示问题与选项。让每个人先写选项和理由，统计分歧最大的一对选项。全班表态后点“显示解析”。"),
@@ -206,19 +218,20 @@ def guide():
 def prep():
  start('prep','排课建议' if teacher else '符号速查','备课' if teacher else '学习工具')
  if teacher:
-  txt(47,93,"把 45 课放进课表",23,ink,True)
-  para(47,126,"可把每个实验用作一节 45 分钟课的主线，也可把其中 15 分钟的操作嵌入原有讲授。下表按每周 3 课、共 15 周示例编排。第 16 周可安排两套综合任务和一次订正。",500,11.4,18,mut)
+  txt(47,93,"把 48 课放进课表",23,ink,True)
+  para(47,126,"每个实验可作一节 45 分钟课的主线，也可选取 15 分钟的操作嵌入讲授。下表按每周 3 课、共 16 周编排。两套综合任务可分别用于高数与线代的课后复习。",500,11.4,18,mut)
   week=["由同一个点解释平移和坐标交换。","从一个角复原六个函数，说明何时无定义。","区分恒等式的前提与反函数的主值范围。","把三角切线接到极限，用误差带表述逼近。","区分数列收敛、函数单调与局部斜率。","把切线截距、矩形和与新增面积连起来。","报告近似算法、检验位置和误差界。","用几何级数谈范围，用指数曲线谈速率。","从阈值处的斜率过渡到方向与符号。","让学生指出每一个结果来自哪一行、哪一列。","用逆变换还原输入，用消元找主元。","从解的数量追到列之间的线性关系。","用基和正交方向表示同一向量，再找特征方向。","判断能否对角化，用两种方法消交叉项。","用换基、投影和求导说明坐标与算子的差别。"]
+  week.append("从波形读频谱，用投影解释谱峰，再选频重建波形。")
   rect(47,180,500,31,accent,4)
   for x,t in zip((60,114,192),('周次','实验号','本周交回的解释')):txt(x,200,t,11,white,True)
   for i,t in enumerate(week):
-   y=232+29*i
+   y=232+27*i
    txt(60,y,code(i+1),10.5,mut,True)
    txt(114,y,code(i*3+1)+'–'+code(i*3+3),11,accent,True)
    go(111,y-15,55,20,'e'+str(i*3+1))
    txt(192,y,t,10.8,ink,False,mx=351);rule(47,y+9,547)
   section(685,"缩短课时的两条示例路线")
-  para(47,711,'高数可选 01、04、11、14、17、18、20、25，以“局部变化与整体累积”为主线。线代可选 26、29、30、33、34、35、39、44，以“矩阵怎样作用在向量上”为主线。其余实验可作为课前预习或课后拓展。',500,11.1,18)
+  para(47,711,'高数可选 01、04、11、14、17、18、20、25，以“局部变化与整体累积”为主线。线代可选 26、29、30、33、34、35、39、44，以“矩阵怎样作用在向量上”为主线。两条路线均可用 46–48 串联三角函数、积分与正交投影。',500,11.1,18)
  else:
   txt(47,93,"遇到符号，先读出它的意思",22,ink,True)
   y=135
@@ -234,9 +247,10 @@ def prep():
    ('Ax=b 与 [A|b]','Ax 是 A 各列按 x 的分量加权的和。把 b 放在 A 右侧可逐行消元。'),
    ('span 与 ker','span 是所给向量的全部线性组合。ker 是被线性变换送到零的输入集合。'),
    ('Av=λv','非零向量 v 经矩阵作用后只乘上一个数 λ。若 λ=0，输出就是零。')]
+  terms.append(('Hz 与 Δf','1 Hz 表示每秒振动一次。观察 T 秒，离散傅里叶变换的频率间隔为 Δf=1/T。'))
   for a,b in terms:
    txt(47,y,a,11.5,accent,True);para(182,y,b,363,10.8,16.5)
-   rule(47,y+29,547);y+=47
+   rule(47,y+27,547);y+=43
   para(47,717,"网站输入举例　平方写 x^2，正弦写 sin(x)，常用对数写 log10(x)。纸上看到 ^ 时，把它后面的括号内容作为指数。矩阵中的 (1,2) 若作坐标或列向量，按题意竖排读。",500,11.3,18,mut)
  end()
 
@@ -248,7 +262,8 @@ def unit(k):
  txt(47,121,title,23,ink,True)
  txt(548,118,f'{unitcount[k-1]} 个实验',11,mut,True,'r')
  para(47,148,'先备知识    '+req,500,10.7,16,mut)
- draw_panel(c,k,47,H-362)
+ if k==FOURIER:draw_fourier(c,47,H-362)
+ else:draw_panel(c,k,47,H-362)
  txt(47,385,CAPTIONS[k],11.6,accent,True,mx=500)
  if teacher:txt(47,407,'读图要点    '+ANSWERS[k],10.2,mut,mx=500)
  else:rule(47,413,547)
@@ -334,7 +349,17 @@ def lesson(n,row):
    gap(18)
   gap(11)
   S('板书推导' if teacher else '算一遍，核对观察','20 – 30 分钟' if teacher else '')
-  P(row['board'],color=accent,b=True)
+  if k==FOURIER:
+   # Keep the complex exponent above the baseline in the printed equation.
+   left,exponent,right=re.fullmatch(r"(.+?e)\^\(([^)]+)\)(.*)",row['board']).groups()
+   gap(3)
+   if paint:
+    txt(47,y,left,sz,accent,True)
+    x0=47+width(left,sz,True)+1
+    txt(x0,y-5,exponent,sz*.78,accent,True)
+    txt(x0+width(exponent,sz*.78,True)+2,y,right,sz,accent,True)
+   gap(18)
+  else:P(row['board'],color=accent,b=True)
   gap(3);P(row["derivation"])
   gap(12)
   if teacher:
@@ -368,7 +393,7 @@ def lesson(n,row):
   go(395,753,155,26,'a'+str(n))
  end()
 def keys():
- for i in range(1,46,3):
+ for i in range(1,len(rows)+1,3):
   start("a"+str(i),"参考解答  "+code(i)+"–"+code(i+2),"课后核对")
   assert pn==answerpage(i)
   txt(47,90,"参考解答    /    "+code(i)+"–"+code(i+2),20,ink,True)
@@ -381,17 +406,17 @@ def keys():
    rule(47,y+10,547)
    yy=y+31
    for name,s in [('预测','选 '+'ABC'[r['correct']]+'。'+r['why'][r['correct']]),('追问',r['answer']),('新题',r['solution']),('易错',r['mistake'].replace('让学生','请').replace('请学生','请').replace('要求补','试着补'))]:
-    txt(47,yy,name,10.6,rust if name=='检查' else accent,True)
+    txt(47,yy,name,10.6,rust if name=='易错' else accent,True)
     yy=para(90,yy,s,457,10.8,16.6)+6
    if yy-y>211:print("over-key",pn,n,yy-y)
   end()
- for a in range(1,14,5):
-  start('ua'+str(a),'单元核对  '+code(a)+'–'+code(min(a+4,13)),'单元练习')
+ for a in range(1,len(units)+1,5):
+  start('ua'+str(a),'单元核对  '+code(a)+'–'+code(min(a+4,len(units))),'单元练习')
   txt(47,90,'读图与迁移题解答',20,ink,True)
   assert pn==unitkey(a)
-  for j,k in enumerate(range(a,min(14,a+5))):
+  for j,k in enumerate(range(a,min(len(units)+1,a+5))):
    if j:c.bookmarkPage('ua'+str(k))
-   y=135+j*(132 if a<11 else 194)
+   y=135+j*(132 if a<11 else 161)
    txt(47,y,kname(k)+'    '+units[k-1][0],13,accent,True)
    txt(547,y,'回到第 '+str(unitpage(k))+' 页  ↗',10,mut,False,'r')
    go(45,y-17,504,24,'u'+str(k))
@@ -405,6 +430,7 @@ exams=json.loads((HERE/'exams.json').read_text('utf8'))
 def exam(i,answer):
  ex=exams[i];topic=['高数','线代'][i]
  start(('xa' if answer else 'x')+str(i),topic+('综合评分' if answer else '综合任务'),topic+'综合任务')
+ assert pn==(scorepage(i) if answer else exam_start+i)
  txt(47,89,ex['name'],21,ink,True)
  txt(547,88,('核对与评分' if answer else '45 分钟    /    20 分'),11,accent,True,'r')
  rect(47,110,500,64,tint,7)
@@ -423,7 +449,7 @@ def exam(i,answer):
    yy=para(47,yy+5,'实验核对    '+t['check'],500,10.6,16.3,mut)
    rule(47,y+111,547)
   if yy-y>122:print('exam area',pn,yy-y)
- txt(47,775,('回到题目' if answer else '完成后核对评分')+'    P. '+str((63+i) if answer else (65+i if teacher else 83+i))+'  ↗',10.5,accent,True)
+ txt(47,775,('回到题目' if answer else '完成后核对评分')+'    P. '+str((exam_start+i) if answer else scorepage(i))+'  ↗',10.5,accent,True)
  go(45,756,213,24,('x' if answer else 'xa')+str(i))
  end()
 def build(t):
@@ -434,9 +460,9 @@ def build(t):
  c=Canvas(str(path),pagesize=A4,pageCompression=1,lang='zh-CN')
  c.setTitle('高等数学与线性代数 · '+role)
  c.setAuthor('北京语言大学 Ding Lab')
- c.setSubject('交互课堂 2.6  |  45 个实验与两套综合任务')
+ c.setSubject('交互课堂 2.7  |  48 个实验与两套综合任务')
  cover();toc();guide();prep()
- for k in range(1,14):
+ for k in range(1,len(units)+1):
   unit(k)
   for n,r in enumerate(rows,1):
    if r['unit']==k:lesson(n,r)

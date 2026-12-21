@@ -34,18 +34,18 @@ const Study = (() => {
     function render() {
       const stats = Lessons.map(row=>read(row.route));
       const done = stats.filter(s=>s.done).length, retry = stats.filter(s=>s.review).length;
-      $(".study-summary").innerHTML = '<div><strong>已自检 '+done+' / 45</strong><progress value="'+done+'" max="45"></progress><span>待复习 '+retry+' 项</span></div>'+
+      $(".study-summary").innerHTML = '<div><strong>已自检 '+done+' / '+Lessons.length+'</strong><progress value="'+done+'" max="'+Lessons.length+'"></progress><span>待复习 '+retry+' 项</span></div>'+
         '<nav aria-label="筛选实验">'+["全部","高等数学","线性代数","待复习","未完成"].map(t=>'<button class="button" aria-pressed="'+(filter===t)+'">'+t+'</button>').join("")+'</nav>'+
         '<p>每个实验可先预测，再对照两次操作，最后独立做一道新题。选错的预测进入待复习，核对新题后可标记掌握。'+(available?"记录保存在本机浏览器。":"本次页面内保留记录。")+'</p>';
       const groups = new Map();
       Lessons.forEach((row,i)=>{
         const s = stats[i];
         if ((filter==="待复习" && !s.review) || (filter==="未完成" && s.done) ||
-            (filter==="线性代数" && row.unit<8) || (filter==="高等数学" && row.unit>7)) return;
+            (filter==="线性代数" && !row.route.startsWith("linear")) || (filter==="高等数学" && row.route.startsWith("linear"))) return;
         if (!groups.has(row.unit)) groups.set(row.unit,[]);
         groups.get(row.unit).push('<a href="#'+row.route+'"><span>'+num(row)+'</span><div><strong>'+esc(row.title)+'</strong><p>'+esc(row.goal)+'</p></div><small class="'+(s.review?"retry":s.done?"done":"")+'">'+status(s)+' ↗</small></a>');
       });
-      $(".study-list").innerHTML = Array.from(groups, ([k,items])=>'<section><h2>'+(k>7?"线代 "+(k-7):"高数 "+k)+'　'+esc(Units[k-1])+'</h2>'+items.join("")+'</section>').join("") ||
+      $(".study-list").innerHTML = Array.from(groups, ([k,items])=>'<section><h2>'+(k===14?"高数 8":k>7?"线代 "+(k-7):"高数 "+k)+'　'+esc(Units[k-1])+'</h2>'+items.join("")+'</section>').join("") ||
         '<p class="study-empty">'+(filter==="待复习"?"目前没有待复习的题。":"已完成全部实验的自检。")+'</p>';
     }
     $(".study-summary").onclick = e=>{
